@@ -4,7 +4,7 @@ Our standards for code quality and organization. Relevant for humans, but writte
 
 
 # Planning document
-If the user asks you to make a significant change, you should create a planning document before making the change. Significant changes include new features or overhauls of an aspect of a feature, but not bug fixes, UI tweaks, or refactoring. If the user asks you to make a significant change but does not mention the planning document, it is implied you should instead write the planning document, then ask their approval before building it. In the entire document, avoid highly dense or technical language; assume the user knows the most important concepts and terms for working on the project, but not advanced dev jargon.
+If the user asks you to make a significant change, you should create a planning document in `PLAN.md` before making the change. Significant changes include new features or overhauls of an aspect of a feature, but not bug fixes, UI tweaks, or refactoring. If the user asks you to make a significant change but does not mention the planning document, it is implied you should instead write the planning document, then ask their approval before building it. In the entire document, avoid highly dense or technical language; assume the user knows the most important concepts and terms for working on the project, but not advanced dev jargon.
 
 Include the following sections in your planning document:
 
