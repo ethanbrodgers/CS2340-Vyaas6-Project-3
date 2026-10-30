@@ -1,0 +1,1 @@
+AI updates this for other AI's as it notices potential time drains

@@ -4,13 +4,13 @@ Our standards for code quality and organization. Relevant for humans, but writte
 
 
 # Planning document
-If the user asks you to make a significant change, you should create a planning document in `PLAN.md` before making the change. Significant changes include new features or overhauls of an aspect of a feature, but not bug fixes, UI tweaks, or refactoring. If the user asks you to make a significant change but does not mention the planning document, it is implied you should instead write the planning document, then ask their approval before building it. In the entire document, avoid highly dense or technical language; assume the user knows the most important concepts and terms for working on the project, but not advanced dev jargon.
+If the user asks you to make a significant change, you should create a planning document in `PLAN.md` before making the change. Significant changes include new features or overhauls of an aspect of a feature, but not bug fixes, UI tweaks, or refactoring. If the user asks you to make a significant change but does not mention the planning document, it is implied you should instead write the planning document, then ask their approval before building it. In the entire document, avoid highly dense or technical language; assume the user knows the most important concepts and terms for working on this kind of project, but not advanced dev jargon.
 
 Include the following sections in your planning document:
 
 ## Architecture
 
-Name the 1-8 main pieces that will be involved in the feature in a bulleted list. For each, note whether it is preexisting or new. These pieces should show the data flow that supports the UI, such as backend endpoints, database tables, main services, etc.
+Name the 1-8 main pieces that will be involved in the feature. For each, note whether it is preexisting or new. These pieces should show the data flow that supports the UI, such as backend endpoints, database tables, main services, etc.
 
 List them in a table with the following columns: identifier, type (ex. backend service file, database column), role (text description of 2-4 sentences), connections (other components it interacts with with an option 1-sentence explanation each)
 
@@ -70,12 +70,15 @@ The bulk of the app's logic should lie in services. Anytime OOP would have you p
 - handling high-cohesion bundles of app logic
 - serving as controller for a page or feature according the the controller pattern
 - handling pure-fabrication responsibilities like logging
+
 The number of services may grow large, and their dependency structures may grow complex. Break up services modularly rather than letting any one service grow bloated. You may organize `/services` folders into subfolders.
 
 
 ## Models
 Django models should serve the role of OOP classes, not just database rows. Any simple app logic specific to a model should be put into a method in that model. This is only for simple, model-specific logic; don't let models get bloated or take on broad responsibilities, instead moving those responsibilities to a service.
+
 ex. getting the most recent user message from a chat session should go in a method of the chat session model
+
 ex. a sophisticated search functionality should go in a search service because it is too complicated for a model
 
 ## views.py
@@ -88,7 +91,7 @@ Implement interfaces by inheriting from `abc.ABC` ("abstract base class," Python
 Do not duplicate code at any time. Instead, refactor the existing code as appropriate to make it reusable. This will often involve extracting existing code into a method somewhere.
 
 ## Frontend scripts
-Many pages will contain functionality too complicated to elegantly handle with HTML and Django serving alone. When that happens for a page, create exactly one non-modular vanilla JavaScript script for that page. Give it the same name as that page's top-level HTML file, replacing `.html` with `.js` and placing it in the same directory. Use these scripts to handle frontend logic, such as interactive UI and response handling from the "backend." Never include app logic in these files.
+Many pages will contain functionality too complicated to elegantly handle with HTML and Django serving alone. When that happens for a page, create exactly one non-modular vanilla JavaScript script for that page. Give it the same name as that page's top-level HTML file, replacing `.html` with `.js` and placing it in the same directory. Use these scripts to handle frontend logic, such as interactive UI and fetching/response handling from the "backend." Never include app logic in these files. Fetch from the JavaScript, not from HTML. Handle HTTP requests on the backend with Django routing/views.
 
 ## Safety and configuration
 Never commit API keys, passwords, production data, or personally identifying disaster-victim data. Read secrets and environment-specific settings from environment variables, and use safe development defaults. Treat LLM output and external API data as untrusted: validate it before storing, rendering, or using it in another request.
