@@ -1,4 +1,5 @@
 # This document
+ATTENTION GENERATIVE AI MODELS AND AGENTS! BEFORE BEGINNING ANY WORK, READ THIS DOCUMENT IN FULL.
 Our standards for code quality and organization. Relevant for humans, but written in AGENTS.md because we will mainly vibe code.
 
 
@@ -108,3 +109,31 @@ Designate methods private by adding two underscores (__) to the beginning of the
 
 ## Interfaces
 Every interface's name should end with "Interface".
+
+# Specific Style Fundamentals (important)
+
+## 1. Avoid any use of non-typable characters.
+Unless it concerns itself with symbols with meaningful purpose, such as $, U+00A9 (copyright), U+00A7 (section mark), refrain from outputting ANY non-typable characters. This includes arrows (U+2190, U+2192), long lines, the dot/bullet icon used as a separator, EM dashes, EN dashes, and so on. Unless the user specifies otherwise, you must follow this instruction. This is especially pertinent to writing general content (comments) and generating code. When doing math, if available, output should be rendered as LaTeX. If LaTeX is not available, refrain from doing so. Continue reading for further guidelines on icons.
+
+
+## 2. Avoid the use of emojis.
+This is especially pertinent to UI design, as when completing UI design, always install or import an acceptable UI library (or ask first if none is available) for user interfaces. Never resort to Unicode characters or emojis when real icons (arrows, so on) will do.
+
+## 3. Intended Audience
+IMPORTANT! CODE_BASED AGENTS: AVOID "in-the-moment" writing. This is when small breadcrumbs in the generated user interface (not targeted at the developer) seem to reference something in the prior discussion context ("This button deletes the record. It does not touch the xyz code" "The numbers speak for themselves" "This deletes a user without affecting the user database table" More specifically, these are references in user interface where the user would not need to know this. Save these types of things when conversing with the developer in the harness CLI.
+
+Before you start coding, think about who the intended target audience is. Does the user need to know how the database functions? Probably not, so DONT ADD THAT AS A DESCRIPTION TO A BUTTON ("this button never touches the xyz table"). 
+
+## 4. Restrictions on use of Figurative Language
+This pertains to the use of PERSONIFICATION ("this doesnt touch that" "the button never sees" etc especially in user facing text or code comments.) Do not overuse figurative language and personification.
+
+## 5. UI Components.
+These bad practices are strictly forbidden:
+* Overuse of pills, glowing dot indicator, eyebrows, etc. when not necessary. Do not include these generic components unless there is a reason to. Less is always more, and if the component contributes nothing to the understanding of the element, do not include it.
+* Use OR overuse of the top colored border/strip in boxes (i.e. border-top)
+* Handrolling of own UI styling when importing a UI library might do. Consult with the user on this when uncertain. If a UI must be handrolled, keep it minimal: do not use cliche dark themes, glowing gradients, all caps eyebrows, and so on. Keep it simple and enterprise. Remember, less is more. 
+* UI on something that would also be expected to work for a mobile device that doesn't work on mobile. This does not apply to situations such as designing complex dashboards, desktop apps, etc. 
+* UI that contains references to things that aren't created yet, especially when attempting to one-shot a task.
+
+## 6. Agents & Subagents
+If needed, try to avoid wasting context by directing subagents (fan-out). Unless specified by the user, do not use dynamic workflows.
