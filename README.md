@@ -32,3 +32,13 @@ RAG chatbot to assist natural disaster victims with relocation.
 7. Deactivate venv
     - If you ever want to use your terminal for something else, deactive your virtual environment
     - run `deactivate`
+
+## Chat backend
+
+Set `ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL` in the server environment before using the chat endpoint. Do not commit the API key. In PowerShell, set these values in the terminal that will run Django.
+
+The endpoint accepts a JSON `POST` to `/api/chat/` with a required `message` and an optional `conversation_id`. The response contains the `conversation_id` and an assistant `message`. Send the returned conversation ID with later messages to continue that chat. Anonymous conversations are scoped to the browser session.
+
+## Temporary chat page
+
+The browser chat page and its opening greeting are temporary prototypes for local testing, not required final frontend designs. The frontend team is free to replace, rework, or remove the page, its JavaScript, and its chat-specific styles. The root page route may also be changed or removed; coordinate any routing changes as needed. Keep the `/api/chat/` backend contract intact, or coordinate with the backend team before changing it.

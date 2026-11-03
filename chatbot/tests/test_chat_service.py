@@ -1,0 +1,80 @@
+# Verifies chat service behavior and conversation persistence.
+from django.test import TestCase
+
+from chatbot.models import Chat, ChatMessage
+from chatbot.services.chat_service import ChatNotFoundError, ChatService
+from proj3.interfaces.ai_model_interface import AIModelError, AIModelInterface
+
+
+class FakeAIModel(AIModelInterface):
+    def __init__(self, response="A practical response."):
+        self.response = response
+        self.calls = []
+
+    def generate_response(self, system_prompt, messages):
+        self.calls.append((system_prompt, messages))
+        return self.response
+
+
+class ChatServiceTests(TestCase):
+    def test_saves_new_conversation_and_response(self):
+        model = FakeAIModel()
+        reply = ChatService(model).send_message("  Where can I relocate?  ", session_key="browser")
+
+        self.assertEqual(reply.content, "A practical response.")
+        self.assertEqual(reply.chat.session_key, "browser")
+        self.assertEqual(
+            list(reply.chat.messages.values_list("role", "content")),
+            [
+                (ChatMessage.Role.USER, "Where can I relocate?"),
+                (ChatMessage.Role.ASSISTANT, "A practical response."),
+            ],
+        )
+        self.assertEqual(model.calls[0][1], [{"role": "user", "content": "Where can I relocate?"}])
+
+    def test_follow_up_includes_prior_turns(self):
+        model = FakeAIModel()
+        service = ChatService(model)
+        first_reply = service.send_message("I need housing.", session_key="browser")
+
+        service.send_message(
+            "I have a dog.",
+            conversation_id=first_reply.chat_id,
+            session_key="browser",
+        )
+
+        self.assertEqual(
+            model.calls[1][1],
+            [
+                {"role": "user", "content": "I need housing."},
+                {"role": "assistant", "content": "A practical response."},
+                {"role": "user", "content": "I have a dog."},
+            ],
+        )
+
+    def test_cannot_access_another_session_chat(self):
+        chat = Chat.objects.create(session_key="first-browser")
+
+        with self.assertRaises(ChatNotFoundError):
+            ChatService(FakeAIModel()).send_message(
+                "Hello", conversation_id=chat.pk, session_key="other-browser"
+            )
+
+    def test_rejects_empty_message_without_saving(self):
+        with self.assertRaises(ValueError):
+            ChatService(FakeAIModel()).send_message("  ", session_key="browser")
+
+        self.assertEqual(Chat.objects.count(), 0)
+
+    def test_provider_failure_does_not_save_exchange(self):
+        model = FakeAIModel()
+        model.generate_response = self.__raise_provider_error
+
+        with self.assertRaises(AIModelError):
+            ChatService(model).send_message("Hello", session_key="browser")
+
+        self.assertEqual(Chat.objects.count(), 0)
+
+    @staticmethod
+    def __raise_provider_error(system_prompt, messages):
+        raise AIModelError("Provider unavailable.")
