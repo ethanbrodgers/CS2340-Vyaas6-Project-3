@@ -2,3 +2,4 @@ django>=6.1
 pillow>=12.3
 requests>=2.34
 dotenv>=0.9
+anthropic>=0.40.0
