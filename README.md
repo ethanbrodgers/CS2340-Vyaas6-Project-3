@@ -42,3 +42,7 @@ The endpoint accepts a JSON `POST` to `/api/chat/` with a required `message` and
 ## Temporary chat page
 
 The browser chat page and its opening greeting are temporary prototypes for local testing, not required final frontend designs. The frontend team is free to replace, rework, or remove the page, its JavaScript, and its chat-specific styles. The root page route may also be changed or removed; coordinate any routing changes as needed. Keep the `/api/chat/` backend contract intact, or coordinate with the backend team before changing it.
+
+## Fun Riddle
+
+A girl gets into a car accident and is sent the hospital. However, the surgeon takes one look at her and says: "I cannot operate on her as she is my daughter." She is then taken to another hospital, but that surgeon says the same thing. She is then taken to the last hospital, but when the surgeon there looked at her, they remarked the same phrase as the last two did. How can this be if the girl only has two parents? 
