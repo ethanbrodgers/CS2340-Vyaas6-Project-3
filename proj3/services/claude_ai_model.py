@@ -15,12 +15,15 @@ logger = logging.getLogger(__name__)
 class ClaudeAIModel(AIModelInterface):
     """Generate assistant responses through Anthropic's Claude API."""
 
-    __MAX_TOKENS = 1024
+    # Reasoning counts toward max_tokens, so this leaves room for it; short replies stay short.
+    __MAX_TOKENS = 16000
+    __EFFORT = "low"
+    __TIMEOUT_SECONDS = 60
 
     def __init__(self, client=None, model_name=None):
         self.__model_name = model_name or settings.ANTHROPIC_MODEL
         if not self.__model_name:
-            raise AIModelConfigurationError("ANTHROPIC_MODEL is not configured.")
+            raise self.__configuration_error("ANTHROPIC_MODEL is not configured.")
         self.__client = client or self.__create_client()
 
     def generate_response(self, system_prompt, messages):
@@ -29,6 +32,7 @@ class ClaudeAIModel(AIModelInterface):
             response = self.__client.messages.create(
                 model=self.__model_name,
                 max_tokens=self.__MAX_TOKENS,
+                output_config={"effort": self.__EFFORT},
                 system=system_prompt,
                 messages=messages,
             )
@@ -39,14 +43,22 @@ class ClaudeAIModel(AIModelInterface):
 
     def __create_client(self):
         if not settings.ANTHROPIC_API_KEY:
-            raise AIModelConfigurationError("ANTHROPIC_API_KEY is not configured.")
+            raise self.__configuration_error("ANTHROPIC_API_KEY is not configured.")
         try:
             from anthropic import Anthropic
         except ImportError as error:
-            raise AIModelConfigurationError(
+            raise self.__configuration_error(
                 "Install the anthropic package to use Claude."
             ) from error
-        return Anthropic(api_key=settings.ANTHROPIC_API_KEY)
+        return Anthropic(
+            api_key=settings.ANTHROPIC_API_KEY,
+            timeout=self.__TIMEOUT_SECONDS,
+        )
+
+    @staticmethod
+    def __configuration_error(message):
+        logger.error(message)
+        return AIModelConfigurationError(message)
 
     @staticmethod
     def __extract_text(response):
