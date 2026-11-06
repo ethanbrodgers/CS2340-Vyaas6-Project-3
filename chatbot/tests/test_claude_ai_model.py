@@ -22,17 +22,20 @@ class ClaudeAIModelTests(SimpleTestCase):
         self.assertEqual(response, "A clear answer.")
         client.messages.create.assert_called_once_with(
             model="test-model",
-            max_tokens=1024,
+            max_tokens=16000,
+            output_config={"effort": "low"},
             system="Help with relocation.",
             messages=messages,
         )
 
     @override_settings(ANTHROPIC_MODEL="test-model", ANTHROPIC_API_KEY=None)
     def test_requires_api_key_when_creating_client(self):
-        with self.assertRaises(AIModelConfigurationError):
-            ClaudeAIModel()
+        with self.assertLogs("proj3.services.claude_ai_model", level="ERROR"):
+            with self.assertRaises(AIModelConfigurationError):
+                ClaudeAIModel()
 
     @override_settings(ANTHROPIC_MODEL=None, ANTHROPIC_API_KEY=None)
     def test_requires_model_configuration(self):
-        with self.assertRaises(AIModelConfigurationError):
-            ClaudeAIModel()
+        with self.assertLogs("proj3.services.claude_ai_model", level="ERROR"):
+            with self.assertRaises(AIModelConfigurationError):
+                ClaudeAIModel()

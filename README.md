@@ -20,25 +20,45 @@ RAG chatbot to assist natural disaster victims with relocation.
     - All subsequent commands in your current terminal session will be interpreted in the context of your virtual environment. This includes `python`, which will look for any packages in `/.venv`. You should get some visual indication of this, like `(.venv)` before your current directory
 4. Install packages
     - `pip install -r requirements.txt`
-5. Run server
+    - Run this again whenever you pull changes that update `requirements.txt`
+5. Create your `.env` file
+    - Copy `.env.example` to a new file named `.env` in the root directory
+    - Fill in `ANTHROPIC_API_KEY` to use the chatbot. The other values can stay as they are for local development
+    - Never commit `.env`. It is already in `.gitignore`
+6. Run server
     - `python manage.py runserver`
     - This will run your server at a localhost socket, such as `localhost://8000`
     - This will also initialize your database in `db.sqlite3`
-6. Make database migrations
+7. Make database migrations
     - This step fully sets up your sqlite file to track your current set of models. Run this during project setup and after any modifications to your models.
     - Stop the server with `ctrl`+`C`
     - `python manage.py makemigrations`
     - `python manage.py migrate`
-7. Deactivate venv
+8. Deactivate venv
     - If you ever want to use your terminal for something else, deactive your virtual environment
     - run `deactivate`
 
 ## Chat backend
 
-Set `ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL` in the server environment before using the chat endpoint. Do not commit the API key. In PowerShell, set these values in the terminal that will run Django.
+Set `ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL` in your `.env` file (see Setup step 5) before using the chat endpoint. Use a model ID available to your Anthropic account. Environment variables set in your terminal take priority over `.env` if both are present.
 
 The endpoint accepts a JSON `POST` to `/api/chat/` with a required `message` and an optional `conversation_id`. The response contains the `conversation_id` and an assistant `message`. Send the returned conversation ID with later messages to continue that chat. Anonymous conversations are scoped to the browser session.
 
 ## Temporary chat page
 
 The browser chat page and its opening greeting are temporary prototypes for local testing, not required final frontend designs. The frontend team is free to replace, rework, or remove the page, its JavaScript, and its chat-specific styles. The root page route may also be changed or removed; coordinate any routing changes as needed. Keep the `/api/chat/` backend contract intact, or coordinate with the backend team before changing it.
+
+## Deploying to PythonAnywhere
+
+1. In a Bash console on PythonAnywhere, clone the repo, create a virtual environment with the same Python version used locally, and run `pip install -r requirements.txt`
+2. Create a `.env` file in the project root from `.env.example`, with these values:
+    - `DJANGO_DEBUG=False`
+    - `DJANGO_SECRET_KEY` set to a long random string. Generate one with `python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"`
+    - `DJANGO_ALLOWED_HOSTS=yourusername.pythonanywhere.com`
+    - `ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL`
+3. Run `python manage.py migrate` and `python manage.py collectstatic`
+4. On the Web tab, create a manual-configuration web app with the same Python version, then:
+    - Set the virtualenv path to the project's `.venv` folder
+    - In the WSGI configuration file, add the project folder to `sys.path` and set `DJANGO_SETTINGS_MODULE` to `proj3.settings`
+    - Add a static files mapping from `/static/` to the project's `staticfiles` folder
+5. Click Reload. After pulling new changes later, rerun step 3 if needed and click Reload again

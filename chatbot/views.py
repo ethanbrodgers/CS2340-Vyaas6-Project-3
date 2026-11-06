@@ -1,10 +1,10 @@
 # Handles incoming chat requests and returns JSON responses for the chatbot API.
-import json
-
 from django.http import JsonResponse
 from django.shortcuts import render
 
-from chatbot.services.chat_service import ChatNotFoundError, ChatService
+from chatbot.errors import ChatNotFoundError, ChatValidationError
+from chatbot.services.chat_request_parser import ChatRequestParser
+from chatbot.services.chat_service import ChatService
 from proj3.interfaces.ai_model_interface import AIModelConfigurationError, AIModelError
 
 
@@ -17,35 +17,20 @@ def chat(request):
     """Accept a chat message and return the assistant's response as JSON."""
     if request.method != "POST":
         return JsonResponse({"error": "Only POST requests are supported."}, status=405)
-    if request.content_type != "application/json":
-        return JsonResponse({"error": "Content-Type must be application/json."}, status=415)
     try:
-        payload = json.loads(request.body)
-    except (json.JSONDecodeError, UnicodeDecodeError):
-        return JsonResponse({"error": "Request body must contain valid JSON."}, status=400)
-    if not isinstance(payload, dict):
-        return JsonResponse({"error": "Request body must be a JSON object."}, status=400)
-    conversation_id = payload.get("conversation_id")
-    if conversation_id is not None and (
-        isinstance(conversation_id, bool)
-        or not isinstance(conversation_id, int)
-        or conversation_id < 1
-    ):
-        return JsonResponse({"error": "conversation_id must be a positive integer."}, status=400)
-    session_key = _get_session_key(request)
-    try:
+        message, conversation_id = ChatRequestParser().parse(request)
         reply = ChatService().send_message(
-            payload.get("message"),
+            message,
             conversation_id=conversation_id,
             user=request.user,
-            session_key=session_key,
+            session_key=_get_session_key(request),
         )
-    except ValueError as error:
-        return JsonResponse({"error": str(error)}, status=400)
+    except ChatValidationError as error:
+        return JsonResponse({"error": str(error)}, status=error.status)
     except ChatNotFoundError:
         return JsonResponse({"error": "Conversation not found."}, status=404)
-    except AIModelConfigurationError as error:
-        return JsonResponse({"error": str(error)}, status=503)
+    except AIModelConfigurationError:
+        return JsonResponse({"error": "The assistant is not available right now."}, status=503)
     except AIModelError:
         return JsonResponse({"error": "The assistant could not generate a response."}, status=502)
     return JsonResponse(
