@@ -5,12 +5,75 @@ document.addEventListener("DOMContentLoaded", () => {
     const messages = document.getElementById("chat-messages");
     const status = document.getElementById("chat-status");
     const submit = document.getElementById("chat-submit");
+    const conversationList = document.getElementById("chat-conversations");
+    const conversationStatus = document.getElementById("chat-list-status");
+    const newChat = document.getElementById("chat-new");
+    const mapToggle = document.getElementById("chat-map-toggle");
+    const mapPanel = document.getElementById("chat-map-panel");
+    const chatPage = document.querySelector(".chat-page");
 
-    if (!(form instanceof HTMLFormElement) || !(input instanceof HTMLTextAreaElement)) {
+    if (
+        !(form instanceof HTMLFormElement)
+        || !(input instanceof HTMLTextAreaElement)
+        || !(messages instanceof HTMLDivElement)
+        || !(conversationList instanceof HTMLUListElement)
+        || !(conversationStatus instanceof HTMLParagraphElement)
+        || !(newChat instanceof HTMLButtonElement)
+        || !(mapToggle instanceof HTMLButtonElement)
+        || !(mapPanel instanceof HTMLElement)
+        || !(chatPage instanceof HTMLElement)
+        || !(submit instanceof HTMLButtonElement)
+    ) {
         return;
     }
 
     let conversationId = null;
+    let conversations = [];
+    let viewVersion = 0;
+
+    mapToggle.addEventListener("click", () => {
+        const isEnabled = mapToggle.getAttribute("aria-pressed") !== "true";
+        mapToggle.setAttribute("aria-pressed", String(isEnabled));
+        mapPanel.hidden = !isEnabled;
+        chatPage.classList.toggle("map-enabled", isEnabled);
+        mapToggle.title = isEnabled ? "Disable map" : "Enable map";
+        mapToggle.querySelector("span").textContent = isEnabled ? "Disable map" : "Enable map";
+    });
+
+    newChat.addEventListener("click", () => {
+        viewVersion += 1;
+        conversationId = null;
+        status.textContent = "";
+        status.classList.remove("chat-status-error");
+        showWelcomeMessage(messages);
+        renderConversations(conversationList, conversations, conversationId);
+        input.focus();
+    });
+
+    conversationList.addEventListener("click", async (event) => {
+        if (!(event.target instanceof Element)) {
+            return;
+        }
+        const button = event.target.closest("[data-conversation-id]");
+        if (!(button instanceof HTMLButtonElement)) {
+            return;
+        }
+        await selectConversation(
+            form,
+            Number(button.dataset.conversationId),
+            messages,
+            status,
+            conversationStatus,
+            conversationList,
+            conversations,
+            (id) => { conversationId = id; },
+            () => conversationId,
+            () => { viewVersion += 1; return viewVersion; },
+            () => viewVersion,
+            (items) => { conversations = items; },
+        );
+    });
+
     form.addEventListener("submit", async (event) => {
         event.preventDefault();
         const message = input.value.trim();
@@ -19,6 +82,8 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
         }
 
+        const requestVersion = viewVersion;
+        const requestConversationId = conversationId;
         appendMessage("user", message, messages);
         input.value = "";
         submit.disabled = true;
@@ -26,21 +91,161 @@ document.addEventListener("DOMContentLoaded", () => {
         status.classList.remove("chat-status-error");
 
         try {
-            const result = await sendMessage(form, message, conversationId);
-            conversationId = result.conversation_id;
-            appendMessage("assistant", result.message.content, messages);
-            status.textContent = "";
+            const result = await sendMessage(form, message, requestConversationId);
+            if (requestVersion === viewVersion) {
+                conversationId = result.conversation_id;
+                appendMessage("assistant", result.message.content, messages);
+                status.textContent = "";
+            }
+            conversations = await loadConversations(
+                form,
+                conversationList,
+                conversationStatus,
+                conversationId,
+            );
         } catch (error) {
-            status.textContent = error instanceof Error
-                ? error.message
-                : "The message could not be sent. Please try again.";
-            status.classList.add("chat-status-error");
+            if (requestVersion === viewVersion) {
+                status.textContent = error instanceof Error
+                    ? error.message
+                    : "The message could not be sent. Please try again.";
+                status.classList.add("chat-status-error");
+            }
         } finally {
             submit.disabled = false;
-            input.focus();
+            if (requestVersion === viewVersion) {
+                input.focus();
+            }
         }
     });
+
+    showWelcomeMessage(messages);
+    loadConversations(form, conversationList, conversationStatus, conversationId)
+        .then((items) => { conversations = items; });
 });
+
+async function loadConversations(form, list, status, activeConversationId) {
+    status.textContent = "Loading conversations...";
+    try {
+        const response = await fetch(form.dataset.conversationsUrl, {
+            headers: { "Accept": "application/json" },
+        });
+        const result = await parseResponse(response);
+        if (
+            !response.ok
+            || !result
+            || typeof result !== "object"
+            || !Array.isArray(result.conversations)
+        ) {
+            throw new Error((result && result.error) || "Conversations could not be loaded.");
+        }
+        renderConversations(list, result.conversations, activeConversationId);
+        status.textContent = result.conversations.length ? "" : "No conversations yet.";
+        return result.conversations;
+    } catch (error) {
+        status.textContent = error instanceof Error
+            ? error.message
+            : "Conversations could not be loaded.";
+        return [];
+    }
+}
+
+function renderConversations(list, conversations, activeConversationId) {
+    list.replaceChildren();
+    for (const conversation of conversations) {
+        const item = document.createElement("li");
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "chat-conversation-link";
+        button.dataset.conversationId = String(conversation.id);
+        button.textContent = conversation.title || "New chat";
+        if (conversation.id === activeConversationId) {
+            button.setAttribute("aria-current", "true");
+        }
+        item.append(button);
+        list.append(item);
+    }
+}
+
+async function selectConversation(
+    form,
+    id,
+    messages,
+    status,
+    conversationStatus,
+    conversationList,
+    conversations,
+    setConversationId,
+    getConversationId,
+    nextViewVersion,
+    getViewVersion,
+    setConversations,
+) {
+    if (!Number.isInteger(id) || id < 1) {
+        return;
+    }
+    const requestVersion = nextViewVersion();
+    setConversationId(id);
+    status.textContent = "Loading conversation...";
+    status.classList.remove("chat-status-error");
+    messages.replaceChildren();
+    renderConversations(conversationList, conversations, id);
+    try {
+        const response = await fetch(`${form.dataset.conversationsUrl}${id}/`, {
+            headers: { "Accept": "application/json" },
+        });
+        const result = await parseResponse(response);
+        if (
+            requestVersion !== getViewVersion()
+            || !response.ok
+            || !result
+            || typeof result !== "object"
+            || !Array.isArray(result.messages)
+        ) {
+            if (requestVersion !== getViewVersion()) {
+                return;
+            }
+            throw new Error((result && result.error) || "Conversation could not be loaded.");
+        }
+        for (const message of result.messages) {
+            if (
+                (message.role !== "user" && message.role !== "assistant")
+                || typeof message.content !== "string"
+            ) {
+                throw new Error("The conversation returned an unexpected response.");
+            }
+            appendMessage(message.role, message.content, messages);
+        }
+        status.textContent = "";
+        const items = await loadConversations(
+            form,
+            conversationList,
+            conversationStatus,
+            getConversationId(),
+        );
+        setConversations(items);
+    } catch (error) {
+        if (requestVersion === getViewVersion()) {
+            status.textContent = error instanceof Error
+                ? error.message
+                : "Conversation could not be loaded.";
+            status.classList.add("chat-status-error");
+        }
+    }
+}
+
+function showWelcomeMessage(container) {
+    container.replaceChildren();
+    const welcome = document.createElement("article");
+    welcome.className = "chat-message chat-message-assistant";
+    const label = document.createElement("p");
+    label.className = "chat-message-label";
+    label.textContent = "Assistant";
+    const content = document.createElement("p");
+    content.className = "chat-message-content";
+    content.textContent = "Hi, I'm an AI assistant for practical relocation guidance after natural disasters. If you like, share your general area (not your street address), how many people need support, broad age ranges, and any accessibility or housing needs. Share only what you're comfortable sharing, and please don't include names or exact addresses.";
+    welcome.append(label, content);
+    container.append(welcome);
+}
 
 async function sendMessage(form, message, conversationId) {
     const csrfInput = form.elements.namedItem("csrfmiddlewaretoken");

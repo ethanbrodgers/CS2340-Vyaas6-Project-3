@@ -39,7 +39,12 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'documents',
+    'accounts.apps.AccountsConfig',
     'chatbot',
+    'map.apps.MapConfig',
+    'user.apps.UserConfig',
+    'admin.apps.AdminConfig',
+    'dev.apps.DevConfig',
 ]
 
 MIDDLEWARE = [
@@ -132,3 +137,7 @@ MAILERS = {
 
 ANTHROPIC_API_KEY = os.environ.get('ANTHROPIC_API_KEY')
 ANTHROPIC_MODEL = os.environ.get('ANTHROPIC_MODEL')
+
+LOGIN_URL = "login"
+LOGIN_REDIRECT_URL = "dashboard"
+LOGOUT_REDIRECT_URL = "login"

@@ -1,13 +1,16 @@
 # Handles incoming chat requests and returns JSON responses for the chatbot API.
 import json
 
+from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.shortcuts import render
+from django.views.decorators.http import require_GET
 
 from chatbot.services.chat_service import ChatNotFoundError, ChatService
 from proj3.interfaces.ai_model_interface import AIModelConfigurationError, AIModelError
 
 
+@login_required
 def chat_page(request):
     """Render the browser-based chat page."""
     return render(request, "chatbot/chat.html")
@@ -15,6 +18,8 @@ def chat_page(request):
 
 def chat(request):
     """Accept a chat message and return the assistant's response as JSON."""
+    if not request.user.is_authenticated:
+        return JsonResponse({"error": "Authentication is required."}, status=401)
     if request.method != "POST":
         return JsonResponse({"error": "Only POST requests are supported."}, status=405)
     if request.content_type != "application/json":
@@ -54,6 +59,26 @@ def chat(request):
             "message": {"role": reply.role, "content": reply.content},
         }
     )
+
+
+@require_GET
+def conversations(request):
+    """Return the signed-in user's conversations as JSON."""
+    if not request.user.is_authenticated:
+        return JsonResponse({"error": "Authentication is required."}, status=401)
+    return JsonResponse({"conversations": ChatService().list_conversations(request.user)})
+
+
+@require_GET
+def conversation_history(request, conversation_id):
+    """Return a conversation's messages when it belongs to the signed-in user."""
+    if not request.user.is_authenticated:
+        return JsonResponse({"error": "Authentication is required."}, status=401)
+    try:
+        messages = ChatService().get_conversation_history(request.user, conversation_id)
+    except ChatNotFoundError:
+        return JsonResponse({"error": "Conversation not found."}, status=404)
+    return JsonResponse({"conversation_id": conversation_id, "messages": messages})
 
 
 def _get_session_key(request):

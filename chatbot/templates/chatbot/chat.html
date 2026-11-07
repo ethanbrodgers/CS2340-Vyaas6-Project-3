@@ -6,10 +6,35 @@
 
 {% block content %}
 <main class="chat-page">
-    <section class="chat-panel" aria-labelledby="chat-title">
+    <aside class="chat-sidebar" aria-labelledby="chat-list-title">
+        <div class="chat-sidebar-header">
+            <h1 id="chat-list-title">Chats</h1>
+            <button id="chat-new" class="chat-new-button" type="button" title="Start a new chat">
+                <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                <span>New chat</span>
+            </button>
+        </div>
+        <p id="chat-list-status" class="chat-list-status" role="status" aria-live="polite">
+            Loading conversations...
+        </p>
+        <nav aria-label="Conversations">
+            <ul id="chat-conversations" class="chat-conversation-list"></ul>
+        </nav>
+    </aside>
+    <section class="chat-conversation" aria-labelledby="chat-title">
         <header class="chat-header">
-            <h1 id="chat-title">Relocation support</h1>
-            <p>Ask a question to get practical support after a natural disaster.</p>
+            <h2 id="chat-title">Relocation support</h2>
+            <button
+                id="chat-map-toggle"
+                class="map-toggle-button"
+                type="button"
+                aria-pressed="false"
+                aria-controls="chat-map-panel"
+                title="Enable map"
+            >
+                <i class="bi bi-map" aria-hidden="true"></i>
+                <span>Enable map</span>
+            </button>
         </header>
         <div id="chat-messages" class="chat-messages" aria-live="polite">
             <article class="chat-message chat-message-assistant">
@@ -17,7 +42,12 @@
                 <p class="chat-message-content">Hi, I'm an AI assistant for practical relocation guidance after natural disasters. If you like, share your general area (not your street address), how many people need support, broad age ranges, and any accessibility or housing needs. Share only what you're comfortable sharing, and please don't include names or exact addresses.</p>
             </article>
         </div>
-        <form id="chat-form" class="chat-form" data-api-url="{% url 'chatbot:chat' %}">
+        <form
+            id="chat-form"
+            class="chat-form"
+            data-api-url="{% url 'chatbot:chat' %}"
+            data-conversations-url="{% url 'chatbot:conversations' %}"
+        >
             {% csrf_token %}
             <label for="chat-input">Your message</label>
             <textarea
@@ -34,6 +64,7 @@
             </div>
         </form>
     </section>
+    <aside id="chat-map-panel" class="chat-map-panel" aria-label="Map section" hidden></aside>
 </main>
 <script src="{% static 'js/chat.js' %}" defer></script>
 {% endblock %}
