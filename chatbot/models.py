@@ -17,11 +17,12 @@ class Chat(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
-    def get_history(self):
-        """Return this conversation's messages in chronological order."""
-        return list(
-            self.messages.order_by("created_at", "id").values("role", "content")
-        )
+    def get_history(self, limit=None):
+        """Return this conversation's messages oldest first, keeping only the newest `limit`."""
+        newest_first = self.messages.order_by("-created_at", "-id").values("role", "content")
+        if limit is not None:
+            newest_first = newest_first[:limit]
+        return list(newest_first)[::-1]
 
 
 class ChatMessage(models.Model):

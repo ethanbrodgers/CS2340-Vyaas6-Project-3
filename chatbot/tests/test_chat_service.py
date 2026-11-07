@@ -3,7 +3,8 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 
 from chatbot.models import Chat, ChatMessage
-from chatbot.services.chat_service import ChatNotFoundError, ChatService
+from chatbot.errors import ChatNotFoundError, ChatValidationError
+from chatbot.services.chat_service import ChatService
 from proj3.interfaces.ai_model_interface import AIModelError, AIModelInterface
 
 
@@ -109,7 +110,7 @@ class ChatServiceTests(TestCase):
             )
 
     def test_rejects_empty_message_without_saving(self):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(ChatValidationError):
             ChatService(FakeAIModel()).send_message("  ", session_key="browser")
 
         self.assertEqual(Chat.objects.count(), 0)
@@ -122,6 +123,22 @@ class ChatServiceTests(TestCase):
             ChatService(model).send_message("Hello", session_key="browser")
 
         self.assertEqual(Chat.objects.count(), 0)
+
+    def test_rejects_anonymous_message_without_session(self):
+        with self.assertRaises(ChatValidationError):
+            ChatService(FakeAIModel()).send_message("Hello", session_key="")
+
+    def test_sends_only_recent_history_starting_with_user_turn(self):
+        model = FakeAIModel()
+        service = ChatService(model)
+        chat_id = service.send_message("Turn 0", session_key="browser").chat_id
+        for turn in range(1, 12):
+            service.send_message(f"Turn {turn}", conversation_id=chat_id, session_key="browser")
+
+        sent = model.calls[-1][1]
+        self.assertEqual(len(sent), 21)
+        self.assertEqual(sent[0], {"role": "user", "content": "Turn 1"})
+        self.assertEqual(sent[-1], {"role": "user", "content": "Turn 11"})
 
     @staticmethod
     def __raise_provider_error(system_prompt, messages):

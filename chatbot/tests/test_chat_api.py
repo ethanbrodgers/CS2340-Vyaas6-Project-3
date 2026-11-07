@@ -8,6 +8,7 @@ from django.test import Client, TestCase
 from django.urls import reverse
 
 from chatbot.models import Chat, ChatMessage
+from proj3.interfaces.ai_model_interface import AIModelConfigurationError
 
 
 class ChatAPITests(TestCase):
@@ -118,3 +119,32 @@ class ChatAPITests(TestCase):
 
         self.assertEqual(response.status_code, 401)
         self.assertEqual(response.json(), {"error": "Authentication is required."})
+    def test_rejects_non_json_content_type(self):
+        response = self.client.post(
+            reverse("chatbot:chat"), data={"message": "Hello"}
+        )
+
+        self.assertEqual(response.status_code, 415)
+
+    def test_rejects_invalid_conversation_id(self):
+        for bad_id in (True, 0, "3"):
+            response = self.client.post(
+                reverse("chatbot:chat"),
+                data=json.dumps({"message": "Hello", "conversation_id": bad_id}),
+                content_type="application/json",
+            )
+
+            self.assertEqual(response.status_code, 400, bad_id)
+
+    @patch("chatbot.views.ChatService")
+    def test_hides_configuration_details_from_user(self, service_class):
+        service_class.side_effect = AIModelConfigurationError("ANTHROPIC_API_KEY is not configured.")
+
+        response = self.client.post(
+            reverse("chatbot:chat"),
+            data=json.dumps({"message": "Hello"}),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 503)
+        self.assertNotIn("ANTHROPIC", response.json()["error"])
