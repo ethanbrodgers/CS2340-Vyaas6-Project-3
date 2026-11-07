@@ -1,1 +1,0 @@
-"""Migrations for the developer-role application."""

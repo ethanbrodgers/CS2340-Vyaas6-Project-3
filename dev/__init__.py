@@ -1,1 +1,0 @@
-"""Developer-role application package."""
