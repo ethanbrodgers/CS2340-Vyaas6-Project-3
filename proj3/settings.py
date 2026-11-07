@@ -52,7 +52,12 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'documents',
+    'accounts.apps.AccountsConfig',
     'chatbot',
+    'map.apps.MapConfig',
+    'todo.apps.TodoConfig',
+    'admin.apps.AdminConfig',
+    'testing.apps.TestingConfig',
 ]
 
 MIDDLEWARE = [
@@ -131,7 +136,10 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
-STATICFILES_DIRS = [BASE_DIR / 'proj3/static/']
+STATICFILES_DIRS = [
+    BASE_DIR / 'proj3/static/',
+    BASE_DIR / 'proj3/images/',
+]
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 
@@ -146,3 +154,7 @@ MAILERS = {
 
 ANTHROPIC_API_KEY = os.environ.get('ANTHROPIC_API_KEY')
 ANTHROPIC_MODEL = os.environ.get('ANTHROPIC_MODEL')
+
+LOGIN_URL = "login"
+LOGIN_REDIRECT_URL = "dashboard"
+LOGOUT_REDIRECT_URL = "login"

@@ -4,17 +4,31 @@ import re
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
 from django.urls import reverse
 
 
 class ChatPageTests(TestCase):
-    def test_root_renders_chat_page_with_api_url_and_csrf_token(self):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="chatuser", password="RelocationHelp2026!"
+        )
+        self.client.force_login(self.user)
+
+    def test_chat_page_renders_with_api_url_and_csrf_token(self):
         response = self.client.get(reverse("chatbot:page"))
 
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "chatbot/chat.html")
         self.assertContains(response, 'data-api-url="/api/chat/"')
+        self.assertContains(response, 'data-conversations-url="/api/conversations/"')
+        self.assertContains(response, 'id="chat-conversations"')
+        self.assertContains(response, 'id="chat-new"')
+        self.assertContains(response, 'id="chat-map-toggle"')
+        self.assertContains(response, 'aria-pressed="false"')
+        self.assertContains(response, 'id="chat-map-panel"')
+        self.assertContains(response, '<h1 id="map-title">Map</h1>')
         self.assertContains(response, 'name="csrfmiddlewaretoken"')
         self.assertContains(response, "I'm an AI assistant for practical relocation guidance")
         self.assertContains(response, "broad age ranges")
@@ -30,6 +44,7 @@ class ChatPageTests(TestCase):
             content="A sample reply.",
         )
         client = Client(enforce_csrf_checks=True)
+        client.force_login(self.user)
         page = client.get(reverse("chatbot:page"))
         csrf_token = re.search(
             rb'name="csrfmiddlewaretoken" value="([^"]+)"',
@@ -44,3 +59,9 @@ class ChatPageTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
+
+    def test_signed_out_users_are_redirected_to_login(self):
+        response = Client().get(reverse("chatbot:page"))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response.url.startswith(reverse("login")))

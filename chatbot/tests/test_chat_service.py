@@ -1,4 +1,5 @@
 # Verifies chat service behavior and conversation persistence.
+from django.contrib.auth import get_user_model
 from django.test import TestCase
 
 from chatbot.models import Chat, ChatMessage
@@ -18,6 +19,53 @@ class FakeAIModel(AIModelInterface):
 
 
 class ChatServiceTests(TestCase):
+    def test_lists_only_users_conversations_with_first_message_title(self):
+        user = get_user_model().objects.create_user(username="owner", password="password")
+        other_user = get_user_model().objects.create_user(
+            username="other", password="password"
+        )
+        chat = Chat.objects.create(user=user)
+        ChatMessage.objects.create(
+            chat=chat,
+            role=ChatMessage.Role.USER,
+            content="  I need temporary housing.  ",
+        )
+        Chat.objects.create(user=other_user)
+
+        conversations = ChatService(FakeAIModel()).list_conversations(user)
+
+        self.assertEqual(conversations, [{"id": chat.pk, "title": "I need temporary housing."}])
+
+    def test_gets_history_for_owned_conversation(self):
+        user = get_user_model().objects.create_user(username="owner", password="password")
+        chat = Chat.objects.create(user=user)
+        ChatMessage.objects.create(chat=chat, role=ChatMessage.Role.USER, content="Hello")
+        ChatMessage.objects.create(
+            chat=chat,
+            role=ChatMessage.Role.ASSISTANT,
+            content="How can I help?",
+        )
+
+        history = ChatService(FakeAIModel()).get_conversation_history(user, chat.pk)
+
+        self.assertEqual(
+            history,
+            [
+                {"role": ChatMessage.Role.USER, "content": "Hello"},
+                {"role": ChatMessage.Role.ASSISTANT, "content": "How can I help?"},
+            ],
+        )
+
+    def test_cannot_read_another_users_conversation(self):
+        user = get_user_model().objects.create_user(username="owner", password="password")
+        other_user = get_user_model().objects.create_user(
+            username="other", password="password"
+        )
+        chat = Chat.objects.create(user=other_user)
+
+        with self.assertRaises(ChatNotFoundError):
+            ChatService(FakeAIModel()).get_conversation_history(user, chat.pk)
+
     def test_saves_new_conversation_and_response(self):
         model = FakeAIModel()
         reply = ChatService(model).send_message("  Where can I relocate?  ", session_key="browser")

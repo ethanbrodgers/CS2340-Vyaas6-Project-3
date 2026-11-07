@@ -7,10 +7,73 @@
     <title>{% block title %}Project 3{% endblock %}</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.3.1/dist/css/bootstrap.min.css" integrity="sha384-ggOyR0iXCbMQv3Xipma34MD+dH/1fQ784/j6cY/iJTQUOhcWr7x9JvoRxT2MZw1T" crossorigin="anonymous">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/font/bootstrap-icons.min.css" crossorigin="anonymous">
-    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+    <link rel="stylesheet" href="{% static 'css/style.css' %}?v=20261107">
 </head>
 <body>
-    
+    <header class="app-header">
+        <div class="container app-header-inner">
+            <div class="app-header-controls d-flex align-items-center w-100">
+                <nav class="app-main-nav w-100" aria-label="Main navigation">
+                    <ul class="nav nav-tabs flex-nowrap w-100">
+                        <li class="nav-item app-logo-item">
+                            <a class="app-logo" href="{% url 'login' %}" aria-label="Project 3 home">
+                                <img src="{% static 'Frame 1.svg' %}" width="36" height="36" alt="">
+                            </a>
+                        </li>
+    {% if request.user.is_authenticated %}
+                {% with role=request.user.profile.role|default:"user" %}
+                        {% if role != "user" %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'dashboard' %}">Home</a>
+                        </li>
+                        {% endif %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'chatbot:page' %}">Chat</a>
+                        </li>
+                        {% if role == "user" %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'todo:page' %}">Todo</a>
+                        </li>
+                        {% elif role == "administrator" %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'admin_tools:log' %}">Log</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'admin_tools:performance' %}">Performance</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'admin_tools:database' %}">Database</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'admin_tools:config' %}">Config</a>
+                        </li>
+                        {% elif role == "developer" %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'admin_tools:database' %}">Database</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'admin_tools:config' %}">Config</a>
+                        </li>
+                        {% endif %}
+                        {% if role == "administrator" or role == "developer" %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'testing:base' %}">Testing</a>
+                        </li>
+                        {% endif %}
+                        <li class="nav-item app-logout-item ml-auto">
+                            <form method="post" action="{% url 'logout' %}">
+                                {% csrf_token %}
+                                <button type="submit" class="nav-link app-logout-link">Log out</button>
+                            </form>
+                        </li>
+                    </ul>
+                {% endwith %}
+    {% endif %}
+                </nav>
+            </div>
+        </div>
+    </header>
+
     {% block content %}
     {% endblock content %}
 

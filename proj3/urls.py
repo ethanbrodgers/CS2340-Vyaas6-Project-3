@@ -16,8 +16,16 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import include, path
+from proj3 import views
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path('', include('chatbot.urls')),
+    path("", views.login_view, name="login"),
+    path("signup/", views.signup, name="signup"),
+    path("dashboard/", views.dashboard, name="dashboard"),
+    path("logout/", views.logout_view, name="logout"),
+    path("", include("chatbot.urls")),
+    path("todo/", include("todo.urls")),
+    path("admin-tools/", include("admin.urls")),
+    path("testing/", include("testing.urls")),
 ]
