@@ -32,7 +32,32 @@
                         </li>
                         {% if role == "user" %}
                         <li class="nav-item">
-                            <a class="nav-link" href="{% url 'user:todo' %}">Todo</a>
+                            <a class="nav-link" href="{% url 'todo:page' %}">Todo</a>
+                        </li>
+                        {% elif role == "administrator" %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'admin_tools:log' %}">Log</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'admin_tools:performance' %}">Performance</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'admin_tools:database' %}">Database</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'admin_tools:config' %}">Config</a>
+                        </li>
+                        {% elif role == "developer" %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'admin_tools:database' %}">Database</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'admin_tools:config' %}">Config</a>
+                        </li>
+                        {% endif %}
+                        {% if role == "administrator" or role == "developer" %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'testing:base' %}">Testing</a>
                         </li>
                         {% endif %}
                         <li class="nav-item app-logout-item ml-auto">

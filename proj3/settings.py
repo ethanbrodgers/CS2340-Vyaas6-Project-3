@@ -42,8 +42,9 @@ INSTALLED_APPS = [
     'accounts.apps.AccountsConfig',
     'chatbot',
     'map.apps.MapConfig',
-    'user.apps.UserConfig',
+    'todo.apps.TodoConfig',
     'admin.apps.AdminConfig',
+    'testing.apps.TestingConfig',
 ]
 
 MIDDLEWARE = [

@@ -25,5 +25,7 @@ urlpatterns = [
     path("dashboard/", views.dashboard, name="dashboard"),
     path("logout/", views.logout_view, name="logout"),
     path("", include("chatbot.urls")),
-    path("todo/", include("user.urls")),
+    path("todo/", include("todo.urls")),
+    path("admin-tools/", include("admin.urls")),
+    path("testing/", include("testing.urls")),
 ]

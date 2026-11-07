@@ -1,0 +1,12 @@
+from django.urls import path
+
+from admin import views
+
+app_name = "admin_tools"
+
+urlpatterns = [
+    path("log/", views.log_page, name="log"),
+    path("performance/", views.performance_page, name="performance"),
+    path("database/", views.database_page, name="database"),
+    path("config/", views.config_page, name="config"),
+]

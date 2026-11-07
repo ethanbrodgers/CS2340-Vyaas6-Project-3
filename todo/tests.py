@@ -5,7 +5,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from accounts.models import UserProfile
-from user.models import TodoItem
+from todo.models import TodoItem
 
 
 class TodoAccessTests(TestCase):
@@ -16,10 +16,11 @@ class TodoAccessTests(TestCase):
         UserProfile.objects.create(user=user, role=UserProfile.USER)
         self.client.force_login(user)
 
-        response = self.client.get(reverse("user:todo"))
+        response = self.client.get(reverse("todo:page"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertTemplateUsed(response, "user/todo.html")
+        self.assertTemplateUsed(response, "todo/todo.html")
+        self.assertContains(response, "<h1>Todo</h1>")
         self.assertContains(response, ">Chat</a>")
         self.assertContains(response, ">Todo</a>")
         self.assertNotContains(response, "Todo items")
@@ -31,7 +32,7 @@ class TodoAccessTests(TestCase):
         UserProfile.objects.create(user=user, role=UserProfile.ADMINISTRATOR)
         self.client.force_login(user)
 
-        response = self.client.get(reverse("user:todo"))
+        response = self.client.get(reverse("todo:page"))
 
         self.assertEqual(response.status_code, 403)
         dashboard = self.client.get(reverse("dashboard"))
@@ -44,18 +45,18 @@ class TodoAccessTests(TestCase):
         UserProfile.objects.create(user=user, role=UserProfile.DEVELOPER)
         self.client.force_login(user)
 
-        response = self.client.get(reverse("user:todo"))
+        response = self.client.get(reverse("todo:page"))
 
         self.assertEqual(response.status_code, 403)
         dashboard = self.client.get(reverse("dashboard"))
         self.assertNotContains(dashboard, ">Todo</a>")
 
     def test_signed_out_users_are_redirected_to_login(self):
-        response = self.client.get(reverse("user:todo"))
+        response = self.client.get(reverse("todo:page"))
 
         self.assertRedirects(
             response,
-            f"{reverse('login')}?next={reverse('user:todo')}",
+            f"{reverse('login')}?next={reverse('todo:page')}",
         )
 
 

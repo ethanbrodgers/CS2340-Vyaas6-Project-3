@@ -28,6 +28,7 @@ class ChatPageTests(TestCase):
         self.assertContains(response, 'id="chat-map-toggle"')
         self.assertContains(response, 'aria-pressed="false"')
         self.assertContains(response, 'id="chat-map-panel"')
+        self.assertContains(response, '<h1 id="map-title">Map</h1>')
         self.assertContains(response, 'name="csrfmiddlewaretoken"')
         self.assertContains(response, "I'm an AI assistant for practical relocation guidance")
         self.assertContains(response, "broad age ranges")

@@ -64,7 +64,9 @@
             </div>
         </form>
     </section>
-    <aside id="chat-map-panel" class="chat-map-panel" aria-label="Map section" hidden></aside>
+    <aside id="chat-map-panel" class="chat-map-panel" aria-label="Map section" hidden>
+        {% include "map/map.html" %}
+    </aside>
 </main>
 <script src="{% static 'js/chat.js' %}" defer></script>
 {% endblock %}

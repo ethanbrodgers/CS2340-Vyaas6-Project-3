@@ -11,4 +11,4 @@ def todo_page(request):
     profile = UserProfile.objects.get_or_create(user=request.user)[0]
     if profile.role != UserProfile.USER:
         return HttpResponseForbidden()
-    return render(request, "user/todo.html")
+    return render(request, "todo/todo.html")
