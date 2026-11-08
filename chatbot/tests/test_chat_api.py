@@ -8,6 +8,7 @@ from django.test import Client, TestCase
 from django.urls import reverse
 
 from chatbot.models import Chat, ChatMessage
+from chatbot.tests.support import FailingRetriever, FakeAIModel
 from proj3.interfaces.ai_model_interface import AIModelConfigurationError
 
 
@@ -20,10 +21,15 @@ class ChatAPITests(TestCase):
 
     @patch("chatbot.views.ChatService")
     def test_returns_assistant_message_and_conversation_id(self, service_class):
+        sources = [{"number": 1, "title": "FEMA guide", "url": "/documents/3/view/"}]
         service_class.return_value.send_message.return_value = SimpleNamespace(
             chat_id=9,
-            role="assistant",
-            content="Consider these next steps.",
+            as_dict=lambda: {
+                "role": "assistant",
+                "content": "Consider these next steps [1].",
+                "sources": sources,
+                "warning": None,
+            },
         )
 
         response = self.client.post(
@@ -39,7 +45,9 @@ class ChatAPITests(TestCase):
                 "conversation_id": 9,
                 "message": {
                     "role": "assistant",
-                    "content": "Consider these next steps.",
+                    "content": "Consider these next steps [1].",
+                    "sources": sources,
+                    "warning": None,
                 },
             },
         )
@@ -97,7 +105,9 @@ class ChatAPITests(TestCase):
             response.json(),
             {
                 "conversation_id": chat.pk,
-                "messages": [{"role": "user", "content": "Hello"}],
+                "messages": [
+                    {"role": "user", "content": "Hello", "sources": [], "warning": None}
+                ],
             },
         )
 
@@ -148,3 +158,27 @@ class ChatAPITests(TestCase):
 
         self.assertEqual(response.status_code, 503)
         self.assertNotIn("ANTHROPIC", response.json()["error"])
+
+
+class ChatAPISourceTests(TestCase):
+    def setUp(self):
+        user = get_user_model().objects.create_user(
+            username="sourceuser", password="RelocationHelp2026!"
+        )
+        self.client.force_login(user)
+
+    @patch("chatbot.services.chat_service.VectorDBRetriever", FailingRetriever)
+    @patch("chatbot.services.chat_service.ClaudeAIModel")
+    def test_search_failure_returns_answer_with_warning(self, model_class):
+        model_class.return_value = FakeAIModel("Here is general guidance.")
+
+        response = self.client.post(
+            reverse("chatbot:chat"),
+            data=json.dumps({"message": "Where can I stay?"}),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        message = response.json()["message"]
+        self.assertEqual(message["sources"], [])
+        self.assertEqual(message["warning"], ChatMessage.SOURCES_UNAVAILABLE_WARNING)

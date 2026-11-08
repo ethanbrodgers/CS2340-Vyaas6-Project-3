@@ -403,6 +403,29 @@
     font-weight: 600;
 }
 
+.chat-message-warning,
+.chat-sources {
+    margin: 0.5rem 0 0;
+    font-size: 0.875rem;
+    color: #5f6670;
+}
+
+.chat-sources-label {
+    margin: 0 0 0.125rem;
+    font-weight: 600;
+}
+
+.chat-sources ul {
+    margin: 0;
+    padding-left: 0;
+    list-style: none;
+}
+
+.chat-sources a {
+    color: #123b61;
+    text-decoration: underline;
+}
+
 .chat-form {
     width: min(100%, 54rem);
     align-self: center;

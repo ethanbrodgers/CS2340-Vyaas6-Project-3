@@ -5,17 +5,13 @@ from django.test import TestCase
 from chatbot.models import Chat, ChatMessage
 from chatbot.errors import ChatNotFoundError, ChatValidationError
 from chatbot.services.chat_service import ChatService
-from proj3.interfaces.ai_model_interface import AIModelError, AIModelInterface
-
-
-class FakeAIModel(AIModelInterface):
-    def __init__(self, response="A practical response."):
-        self.response = response
-        self.calls = []
-
-    def generate_response(self, system_prompt, messages):
-        self.calls.append((system_prompt, messages))
-        return self.response
+from chatbot.tests.support import (
+    FailingRetriever,
+    FakeAIModel,
+    FakeRetriever,
+    save_document_with_fragments,
+)
+from proj3.interfaces.ai_model_interface import AIModelError
 
 
 class ChatServiceTests(TestCase):
@@ -51,8 +47,13 @@ class ChatServiceTests(TestCase):
         self.assertEqual(
             history,
             [
-                {"role": ChatMessage.Role.USER, "content": "Hello"},
-                {"role": ChatMessage.Role.ASSISTANT, "content": "How can I help?"},
+                {"role": "user", "content": "Hello", "sources": [], "warning": None},
+                {
+                    "role": "assistant",
+                    "content": "How can I help?",
+                    "sources": [],
+                    "warning": None,
+                },
             ],
         )
 
@@ -143,3 +144,108 @@ class ChatServiceTests(TestCase):
     @staticmethod
     def __raise_provider_error(system_prompt, messages):
         raise AIModelError("Provider unavailable.")
+
+class ChatServiceSourceTests(TestCase):
+    def setUp(self):
+        self.housing = save_document_with_fragments("Housing guide", "Apply for shelter.")
+        self.loans = save_document_with_fragments("Loan guide", "Low interest loans.")
+        self.retriever = FakeRetriever(self.housing + self.loans)
+
+    def test_sends_numbered_sources_to_the_model(self):
+        model = FakeAIModel()
+
+        ChatService(model, self.retriever).send_message("Where can I stay?", session_key="b")
+
+        system_prompt = model.calls[0][0]
+        self.assertIn('<source number="1">\nTitle: Housing guide', system_prompt)
+        self.assertIn('<source number="2">\nTitle: Loan guide', system_prompt)
+        self.assertEqual(self.retriever.calls[0][0], "Where can I stay?")
+
+    def test_saves_and_returns_only_valid_citations(self):
+        model = FakeAIModel("Apply first [2]. Then wait [9].")
+
+        reply = ChatService(model, self.retriever).send_message("Help", session_key="b")
+
+        self.assertEqual(reply.content, "Apply first [2]. Then wait.")
+        self.assertEqual(
+            reply.as_dict()["sources"],
+            [{"number": 2, "title": "Loan guide", "url": f"/documents/{self.loans[0].document_id}/view/"}],
+        )
+        self.assertIsNone(reply.as_dict()["warning"])
+
+    def test_no_matches_gives_no_sources_or_warning(self):
+        model = FakeAIModel()
+
+        reply = ChatService(model, FakeRetriever()).send_message("Hello", session_key="b")
+
+        self.assertIn("No passages", model.calls[0][0])
+        self.assertEqual(reply.as_dict()["sources"], [])
+        self.assertIsNone(reply.as_dict()["warning"])
+
+    def test_search_failure_still_answers_with_warning(self):
+        model = FakeAIModel("General guidance [1].")
+
+        reply = ChatService(model, FailingRetriever()).send_message("Help", session_key="b")
+
+        self.assertEqual(reply.content, "General guidance.")
+        self.assertTrue(reply.sources_unavailable)
+        self.assertEqual(reply.as_dict()["warning"], ChatMessage.SOURCES_UNAVAILABLE_WARNING)
+        self.assertIn("could not be searched", model.calls[0][0])
+
+    def test_reply_of_only_invalid_markers_is_rejected(self):
+        with self.assertRaises(AIModelError):
+            ChatService(FakeAIModel("[7]"), self.retriever).send_message("Hi", session_key="b")
+
+        self.assertEqual(Chat.objects.count(), 0)
+
+    def test_history_sent_to_model_drops_old_citation_markers(self):
+        model = FakeAIModel("Apply first [1].")
+        service = ChatService(model, self.retriever)
+        chat_id = service.send_message("Help", session_key="b").chat_id
+
+        service.send_message("More?", conversation_id=chat_id, session_key="b")
+
+        self.assertEqual(model.calls[1][1][1], {"role": "assistant", "content": "Apply first."})
+
+    def test_history_includes_saved_sources(self):
+        user = get_user_model().objects.create_user(username="owner", password="password")
+        service = ChatService(FakeAIModel("Apply first [1]."), self.retriever)
+        chat_id = service.send_message("Help", user=user).chat_id
+
+        history = service.get_conversation_history(user, chat_id)
+
+        self.assertEqual(history[1]["sources"][0]["title"], "Housing guide")
+
+    def test_citation_keeps_title_after_document_is_deleted(self):
+        reply = ChatService(FakeAIModel("Apply [1]."), self.retriever).send_message(
+            "Help", session_key="b"
+        )
+
+        self.housing[0].document.delete()
+
+        self.assertEqual(
+            reply.as_dict()["sources"], [{"number": 1, "title": "Housing guide", "url": None}]
+        )
+
+    def test_follow_up_searches_with_new_and_previous_question(self):
+        service = ChatService(FakeAIModel(), self.retriever)
+        chat_id = service.send_message("I need housing.", session_key="b").chat_id
+
+        service.send_message("What if they deny me?", conversation_id=chat_id, session_key="b")
+
+        self.assertEqual(self.retriever.calls[0][0], "I need housing.")
+        self.assertEqual(self.retriever.calls[1][0], "What if they deny me?\nI need housing.")
+
+
+class ChatModelTests(TestCase):
+    def test_latest_user_message_skips_assistant_turns(self):
+        chat = Chat.objects.create(session_key="b")
+        ChatMessage.objects.create(chat=chat, role=ChatMessage.Role.USER, content="First")
+        ChatMessage.objects.create(chat=chat, role=ChatMessage.Role.USER, content="Second")
+        ChatMessage.objects.create(chat=chat, role=ChatMessage.Role.ASSISTANT, content="Reply")
+
+        self.assertEqual(chat.get_latest_user_message(), "Second")
+
+    def test_latest_user_message_is_none_for_new_chat(self):
+        self.assertIsNone(Chat(session_key="b").get_latest_user_message())
+        self.assertIsNone(Chat.objects.create(session_key="b").get_latest_user_message())
