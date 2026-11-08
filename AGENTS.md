@@ -92,7 +92,7 @@ Implement interfaces by inheriting from `abc.ABC` ("abstract base class," Python
 Do not duplicate code at any time. Instead, refactor the existing code as appropriate to make it reusable. This will often involve extracting existing code into a method somewhere.
 
 ## Frontend scripts
-Many pages will contain functionality too complicated to elegantly handle with HTML and Django serving alone. When that happens for a page, create exactly one non-modular vanilla JavaScript script for that page. Give it the same name as that page's top-level HTML file, replacing `.html` with `.js` and placing it in the same directory. Use these scripts to handle frontend logic, such as interactive UI and fetching/response handling from the "backend." Never include app logic in these files. Fetch from the JavaScript, not from HTML. Handle HTTP requests on the backend with Django routing/views.
+Many pages will contain functionality too complicated to elegantly handle with HTML and Django serving alone. When that happens for a page, create exactly one non-modular vanilla JavaScript script for that page. Give it the same name as that page's top-level HTML file, replacing `.html` with `.js` and placing it in the directory `[app]/static/[app]`. Use these scripts to handle frontend logic, such as interactive UI and fetching/response handling from the "backend." Never include app logic in these files. Fetch from the JavaScript, not from HTML. Handle HTTP requests on the backend with Django routing/views.
 
 ## Safety and configuration
 Never commit API keys, passwords, production data, or personally identifying disaster-victim data. Read secrets and environment-specific settings from environment variables, and use safe development defaults. Treat LLM output and external API data as untrusted: validate it before storing, rendering, or using it in another request.
@@ -109,6 +109,8 @@ Designate methods private by adding two underscores (__) to the beginning of the
 
 ## Interfaces
 Every interface's name should end with "Interface".
+
+
 
 # Specific Style Fundamentals (important)
 

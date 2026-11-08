@@ -139,6 +139,7 @@ STATIC_URL = 'static/'
 STATICFILES_DIRS = [
     BASE_DIR / 'proj3/static/',
     BASE_DIR / 'proj3/images/',
+    BASE_DIR / 'chatbot/static/',
 ]
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
