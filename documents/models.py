@@ -20,6 +20,15 @@ class Document(models.Model):
         """Return True if this document is available to the user."""
         return True
 
+    def specific(self):
+        """Return this document as its most specific type, such as a TextDocument."""
+        for relation in self._meta.related_objects:
+            if getattr(relation, "parent_link", False):
+                child = getattr(self, relation.get_accessor_name(), None)
+                if child is not None:
+                    return child.specific()
+        return self
+
     @classmethod
     def delete_all(cls):
         """Delete every document and its fragments."""

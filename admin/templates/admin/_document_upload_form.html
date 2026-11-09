@@ -1,0 +1,39 @@
+<form
+	id="document-upload-form"
+	class="document-upload-form"
+	method="post"
+	action="{% url 'admin_tools:document_upload' %}"
+	enctype="multipart/form-data"
+	novalidate
+>
+	{% csrf_token %}
+	{% if upload_form.errors %}
+	<p class="alert alert-danger" role="alert">The document was not added. Fix the problem below and try again.</p>
+	{% endif %}
+	{% include "_field_errors.html" with errors=upload_form.non_field_errors %}
+	<div class="form-group">
+		{{ upload_form.file.label_tag }}
+		{{ upload_form.file }}
+		<small class="form-text text-muted">{{ upload_form.file.help_text }}</small>
+		{% include "_field_errors.html" with errors=upload_form.file.errors %}
+	</div>
+	<div class="form-group">
+		{{ upload_form.pasted_text.label_tag }}
+		{{ upload_form.pasted_text }}
+		{% include "_field_errors.html" with errors=upload_form.pasted_text.errors %}
+	</div>
+	<div class="form-group">
+		{{ upload_form.title.label_tag }}
+		{{ upload_form.title }}
+		<small class="form-text text-muted">{{ upload_form.title.help_text }}</small>
+		{% include "_field_errors.html" with errors=upload_form.title.errors %}
+	</div>
+	<div class="form-group form-check">
+		{{ upload_form.citable }}
+		<label class="form-check-label" for="{{ upload_form.citable.id_for_label }}">{{ upload_form.citable.label }}</label>
+	</div>
+	<button id="document-upload-submit" type="submit" class="btn btn-primary">
+		<i class="bi bi-upload" aria-hidden="true"></i>
+		<span>Add document</span>
+	</button>
+</form>

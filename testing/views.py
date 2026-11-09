@@ -2,16 +2,11 @@ from django.contrib.auth.decorators import login_required
 from django.http import HttpResponseForbidden
 from django.shortcuts import render
 
-from accounts.models import UserProfile
+from proj3.services.role_access_service import RoleAccessService
 
 
 def __render_testing_page(request, template_name):
-    allowed_roles = [UserProfile.ADMINISTRATOR, UserProfile.DEVELOPER]
-    has_access = UserProfile.objects.filter(
-        user=request.user,
-        role__in=allowed_roles,
-    ).exists()
-    if not has_access:
+    if not RoleAccessService().has_any_role(request.user, RoleAccessService.DEVELOPER_ROLES):
         return HttpResponseForbidden()
     return render(request, template_name)
 

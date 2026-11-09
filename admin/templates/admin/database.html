@@ -1,9 +1,28 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Database{% endblock %}
 
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
+{% endblock extra_head %}
+
 {% block content %}
-<main class="container">
-	<h1>Database</h1>
+<main class="container dev-page">
+	<header class="dev-page-header">
+		<h1>Database</h1>
+		<p class="dev-page-intro">Documents the chatbot can search when answering questions.</p>
+	</header>
+	{% include "_messages.html" %}
+	<section class="dev-section" aria-labelledby="upload-title">
+		<h2 id="upload-title" class="dev-section-title">Add a document</h2>
+		{% include "admin/_document_upload_form.html" %}
+	</section>
+	<section class="dev-section" aria-labelledby="documents-title">
+		<h2 id="documents-title" class="dev-section-title">Documents</h2>
+		{% include "admin/_document_table.html" %}
+	</section>
+	{% include "_confirm_dialog.html" with dialog_title="Delete document" confirm_label="Delete" %}
 </main>
+<script src="{% static 'js/database.js' %}" defer></script>
 {% endblock %}

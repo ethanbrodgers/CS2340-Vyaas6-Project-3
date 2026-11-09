@@ -1,0 +1,11 @@
+{% if messages %}
+<div class="page-messages">
+    {% for message in messages %}
+    {% if message.tags == "error" %}
+    <p class="alert alert-danger" role="alert">{{ message }}</p>
+    {% else %}
+    <p class="alert alert-{{ message.tags|default:'info' }}" role="status">{{ message }}</p>
+    {% endif %}
+    {% endfor %}
+</div>
+{% endif %}
