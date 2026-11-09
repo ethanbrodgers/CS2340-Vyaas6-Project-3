@@ -4,7 +4,7 @@ import json
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.shortcuts import render
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_http_methods
 
 from chatbot.errors import ChatNotFoundError, ChatValidationError
 from chatbot.services.chat_request_parser import ChatRequestParser
@@ -51,16 +51,27 @@ def conversations(request):
     return JsonResponse({"conversations": ChatService().list_conversations(request.user)})
 
 
-@require_GET
-def conversation_history(request, conversation_id):
-    """Return a conversation's messages when it belongs to the signed-in user."""
+@require_http_methods(["GET", "DELETE"])
+def conversation(request, conversation_id):
+    """Return or delete a conversation that belongs to the signed-in user."""
     if not request.user.is_authenticated:
         return JsonResponse({"error": "Authentication is required."}, status=401)
     try:
-        messages = ChatService().get_conversation_history(request.user, conversation_id)
+        if request.method == "DELETE":
+            return _delete_conversation(request, conversation_id)
+        return _conversation_history(request, conversation_id)
     except ChatNotFoundError:
         return JsonResponse({"error": "Conversation not found."}, status=404)
+
+
+def _conversation_history(request, conversation_id):
+    messages = ChatService().get_conversation_history(request.user, conversation_id)
     return JsonResponse({"conversation_id": conversation_id, "messages": messages})
+
+
+def _delete_conversation(request, conversation_id):
+    ChatService().delete_conversation(request.user, conversation_id)
+    return JsonResponse({"conversation_id": conversation_id, "deleted": True})
 
 
 def _get_session_key(request):

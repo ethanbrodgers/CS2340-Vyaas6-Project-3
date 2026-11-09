@@ -69,6 +69,27 @@ class ChatServiceTests(TestCase):
         with self.assertRaises(ChatNotFoundError):
             ChatService(FakeAIModel()).get_conversation_history(user, chat.pk)
 
+    def test_deletes_owned_conversation_and_messages(self):
+        user = get_user_model().objects.create_user(username="owner", password="password")
+        chat = Chat.objects.create(user=user)
+        ChatMessage.objects.create(chat=chat, role=ChatMessage.Role.USER, content="Hello")
+
+        ChatService(FakeAIModel()).delete_conversation(user, chat.pk)
+
+        self.assertFalse(Chat.objects.filter(pk=chat.pk).exists())
+        self.assertFalse(ChatMessage.objects.filter(chat_id=chat.pk).exists())
+
+    def test_cannot_delete_another_users_conversation(self):
+        user = get_user_model().objects.create_user(username="owner", password="password")
+        other_user = get_user_model().objects.create_user(
+            username="other", password="password"
+        )
+        chat = Chat.objects.create(user=other_user)
+
+        with self.assertRaises(ChatNotFoundError):
+            ChatService(FakeAIModel()).delete_conversation(user, chat.pk)
+        self.assertTrue(Chat.objects.filter(pk=chat.pk).exists())
+
     def test_saves_new_conversation_and_response(self):
         model = FakeAIModel()
         reply = ChatService(model).send_message("  Where can I relocate?  ", session_key="browser")

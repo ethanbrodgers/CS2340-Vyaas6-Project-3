@@ -8,6 +8,8 @@ from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
 from django.urls import reverse
 
+from chatbot.models import Chat
+
 
 class ChatPageTests(TestCase):
     def setUp(self):
@@ -58,6 +60,16 @@ class ChatPageTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
+
+    def test_conversation_delete_requires_csrf_token(self):
+        chat = Chat.objects.create(user=self.user)
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.user)
+
+        response = client.delete(reverse("chatbot:conversation", args=[chat.pk]))
+
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(Chat.objects.filter(pk=chat.pk).exists())
 
     def test_signed_out_users_are_redirected_to_login(self):
         response = Client().get(reverse("chatbot:page"))

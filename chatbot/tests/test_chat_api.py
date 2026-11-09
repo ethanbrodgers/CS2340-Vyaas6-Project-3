@@ -97,7 +97,7 @@ class ChatAPITests(TestCase):
         ChatMessage.objects.create(chat=chat, role=ChatMessage.Role.USER, content="Hello")
 
         response = self.client.get(
-            reverse("chatbot:conversation_history", args=[chat.pk])
+            reverse("chatbot:conversation", args=[chat.pk])
         )
 
         self.assertEqual(response.status_code, 200)
@@ -118,11 +118,49 @@ class ChatAPITests(TestCase):
         chat = Chat.objects.create(user=other_user)
 
         response = self.client.get(
-            reverse("chatbot:conversation_history", args=[chat.pk])
+            reverse("chatbot:conversation", args=[chat.pk])
         )
 
         self.assertEqual(response.status_code, 404)
         self.assertEqual(response.json(), {"error": "Conversation not found."})
+
+    def test_deletes_owned_conversation(self):
+        chat = Chat.objects.create(user_id=self.client.session["_auth_user_id"])
+        ChatMessage.objects.create(chat=chat, role=ChatMessage.Role.USER, content="Hello")
+
+        response = self.client.delete(reverse("chatbot:conversation", args=[chat.pk]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"conversation_id": chat.pk, "deleted": True})
+        self.assertFalse(Chat.objects.filter(pk=chat.pk).exists())
+        self.assertFalse(ChatMessage.objects.filter(chat_id=chat.pk).exists())
+
+    def test_cannot_delete_another_users_conversation(self):
+        other_user = get_user_model().objects.create_user(
+            username="another-user", password="RelocationHelp2026!"
+        )
+        chat = Chat.objects.create(user=other_user)
+
+        response = self.client.delete(reverse("chatbot:conversation", args=[chat.pk]))
+
+        self.assertEqual(response.status_code, 404)
+        self.assertTrue(Chat.objects.filter(pk=chat.pk).exists())
+
+    def test_delete_requires_authentication(self):
+        chat = Chat.objects.create(user_id=self.client.session["_auth_user_id"])
+
+        response = Client().delete(reverse("chatbot:conversation", args=[chat.pk]))
+
+        self.assertEqual(response.status_code, 401)
+        self.assertTrue(Chat.objects.filter(pk=chat.pk).exists())
+
+    def test_conversation_endpoint_rejects_post(self):
+        chat = Chat.objects.create(user_id=self.client.session["_auth_user_id"])
+
+        response = self.client.post(reverse("chatbot:conversation", args=[chat.pk]))
+
+        self.assertEqual(response.status_code, 405)
+        self.assertTrue(Chat.objects.filter(pk=chat.pk).exists())
 
     def test_conversation_list_requires_authentication(self):
         response = Client().get(reverse("chatbot:conversations"))

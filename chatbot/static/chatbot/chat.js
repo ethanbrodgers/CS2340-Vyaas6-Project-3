@@ -40,18 +40,50 @@ document.addEventListener("DOMContentLoaded", () => {
         mapToggle.querySelector("span").textContent = isEnabled ? "Disable map" : "Enable map";
     });
 
-    newChat.addEventListener("click", () => {
+    function startNewChat() {
         viewVersion += 1;
         conversationId = null;
         status.textContent = "";
         status.classList.remove("chat-status-error");
         showWelcomeMessage(messages);
         renderConversations(conversationList, conversations, conversationId);
+    }
+
+    async function removeConversation(id) {
+        if (!Number.isInteger(id) || id < 1 || !window.confirm("Delete this chat? This cannot be undone.")) {
+            return;
+        }
+        try {
+            await deleteConversation(form, id);
+        } catch (error) {
+            conversationStatus.textContent = error instanceof Error
+                ? error.message
+                : "The chat could not be deleted.";
+            return;
+        }
+        if (id === conversationId) {
+            startNewChat();
+        }
+        conversations = await loadConversations(
+            form,
+            conversationList,
+            conversationStatus,
+            conversationId,
+        );
+    }
+
+    newChat.addEventListener("click", () => {
+        startNewChat();
         input.focus();
     });
 
     conversationList.addEventListener("click", async (event) => {
         if (!(event.target instanceof Element)) {
+            return;
+        }
+        const deleteButton = event.target.closest("[data-delete-conversation-id]");
+        if (deleteButton instanceof HTMLButtonElement) {
+            await removeConversation(Number(deleteButton.dataset.deleteConversationId));
             return;
         }
         const button = event.target.closest("[data-conversation-id]");
@@ -159,17 +191,55 @@ function renderConversations(list, conversations, activeConversationId) {
     list.replaceChildren();
     for (const conversation of conversations) {
         const item = document.createElement("li");
+        item.className = "chat-conversation-item";
+        const title = conversation.title || "New chat";
         const button = document.createElement("button");
         button.type = "button";
         button.className = "chat-conversation-link";
         button.dataset.conversationId = String(conversation.id);
-        button.textContent = conversation.title || "New chat";
+        button.textContent = title;
         if (conversation.id === activeConversationId) {
             button.setAttribute("aria-current", "true");
         }
-        item.append(button);
+        item.append(button, createDeleteButton(conversation.id, title));
         list.append(item);
     }
+}
+
+function createDeleteButton(id, title) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "chat-conversation-delete";
+    button.dataset.deleteConversationId = String(id);
+    button.title = "Delete chat";
+    button.setAttribute("aria-label", `Delete chat: ${title}`);
+    const icon = document.createElement("i");
+    icon.className = "bi bi-trash";
+    icon.setAttribute("aria-hidden", "true");
+    button.append(icon);
+    return button;
+}
+
+async function deleteConversation(form, id) {
+    const response = await fetch(`${form.dataset.conversationsUrl}${id}/`, {
+        method: "DELETE",
+        headers: {
+            "Accept": "application/json",
+            "X-CSRFToken": getCsrfToken(form),
+        },
+    });
+    const result = await parseResponse(response);
+    if (!response.ok || !result || result.deleted !== true) {
+        throw new Error((result && result.error) || "The chat could not be deleted.");
+    }
+}
+
+function getCsrfToken(form) {
+    const csrfInput = form.elements.namedItem("csrfmiddlewaretoken");
+    if (!(csrfInput instanceof HTMLInputElement)) {
+        throw new Error("The security token is missing. Refresh the page and try again.");
+    }
+    return csrfInput.value;
 }
 
 async function selectConversation(
@@ -261,11 +331,7 @@ function showWelcomeMessage(container) {
 }
 
 async function sendMessage(form, message, conversationId) {
-    const csrfInput = form.elements.namedItem("csrfmiddlewaretoken");
-    if (!(csrfInput instanceof HTMLInputElement)) {
-        throw new Error("The security token is missing. Refresh the page and try again.");
-    }
-
+    const csrfToken = getCsrfToken(form);
     const payload = { message };
     if (conversationId !== null) {
         payload.conversation_id = conversationId;
@@ -275,7 +341,7 @@ async function sendMessage(form, message, conversationId) {
         method: "POST",
         headers: {
             "Content-Type": "application/json",
-            "X-CSRFToken": csrfInput.value,
+            "X-CSRFToken": csrfToken,
         },
         body: JSON.stringify(payload),
     });

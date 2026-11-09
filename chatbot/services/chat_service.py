@@ -72,6 +72,10 @@ class ChatService:
         chat = self.__get_chat(conversation_id, user, "")
         return chat.get_display_history()
 
+    def delete_conversation(self, user, conversation_id):
+        """Delete a conversation and its messages only when it belongs to the user."""
+        self.__get_chat(conversation_id, user, "").delete()
+
     def __validate_message(self, message):
         if not isinstance(message, str) or not message.strip():
             raise ChatValidationError("Message must not be empty.")
