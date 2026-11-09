@@ -41,8 +41,14 @@ class VectorDB:
         scored = cls.__score_fragments(fragments, prompt_vector)
         return cls.__top_fragments(scored)
 
+    @classmethod
+    def compare_text(cls, text1, text2, embedder=None):
+        """Return the cosine similarity between two texts."""
+        vector1, vector2 = cls.__embedder(embedder).embed([text1, text2])
+        return cls.__compare_vectors(vector1, vector2)
+
     @staticmethod
-    def compare_vectors(v1, v2):
+    def __compare_vectors(v1, v2):
         """Return cosine similarity in the range 0 to 1."""
         left = np.asarray(v1, dtype=np.float64)
         right = np.asarray(v2, dtype=np.float64)

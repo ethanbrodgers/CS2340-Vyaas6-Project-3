@@ -9,16 +9,16 @@ from proj3.interfaces.embedder_interface import EmbedderInterface
 
 class CosineTests(SimpleTestCase):
     def test_identical_vectors_score_one(self):
-        self.assertAlmostEqual(VectorDB.compare_vectors([1, 0], [1, 0]), 1.0)
+        self.assertAlmostEqual(VectorDB.__compare_vectors([1, 0], [1, 0]), 1.0)
 
     def test_perpendicular_vectors_score_zero(self):
-        self.assertAlmostEqual(VectorDB.compare_vectors([1, 0], [0, 1]), 0.0)
+        self.assertAlmostEqual(VectorDB.__compare_vectors([1, 0], [0, 1]), 0.0)
 
     def test_opposite_vectors_score_zero(self):
-        self.assertAlmostEqual(VectorDB.compare_vectors([1, 0], [-1, 0]), 0.0)
+        self.assertAlmostEqual(VectorDB.__compare_vectors([1, 0], [-1, 0]), 0.0)
 
     def test_zero_vector_scores_zero(self):
-        self.assertEqual(VectorDB.compare_vectors([0, 0], [1, 0]), 0.0)
+        self.assertEqual(VectorDB.__compare_vectors([0, 0], [1, 0]), 0.0)
 
 
 class FakeEmbedder(EmbedderInterface):

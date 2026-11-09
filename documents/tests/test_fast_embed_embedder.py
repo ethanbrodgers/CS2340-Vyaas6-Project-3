@@ -14,8 +14,8 @@ class FastEmbedEmbedderTests(SimpleTestCase):
             "the stock market closed higher today",
         ])
         norms = np.linalg.norm(vectors, axis=1)
-        housing_score = VectorDB.compare_vectors(vectors[0], vectors[1])
-        weather_score = VectorDB.compare_vectors(vectors[0], vectors[2])
+        housing_score = VectorDB.__compare_vectors(vectors[0], vectors[1])
+        weather_score = VectorDB.__compare_vectors(vectors[0], vectors[2])
 
         self.assertEqual(vectors.shape, (3, 384))
         np.testing.assert_allclose(norms, np.ones(3), atol=1e-5)
