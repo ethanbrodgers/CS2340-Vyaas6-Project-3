@@ -6,8 +6,13 @@ from django.test import TestCase
 from django.urls import reverse
 
 from accounts.models import UserProfile
-from documents.models import Document, TextDocument
-from documents.tests.support import ConstantEmbedder, FailingEmbedder, save_text_document
+from documents.models import Document, MemoryDocument, TextDocument
+from documents.tests.support import (
+    ConstantEmbedder,
+    FailingEmbedder,
+    save_memory_document,
+    save_text_document,
+)
 from proj3.services.fast_embed_embedder import FastEmbedEmbedder
 
 
@@ -105,6 +110,17 @@ class DocumentDeleteTests(RoleLoginTestCase):
         self.assertRedirects(response, reverse("admin_tools:database"))
         self.assertContains(response, "&#x27;FEMA Appeals Guide&#x27; was deleted.")
         self.assertFalse(TextDocument.objects.exists())
+
+    def test_chat_memory_is_not_shown_and_cannot_be_deleted(self):
+        memory = save_memory_document("Lives in Sacramento")
+        self.log_in_as(UserProfile.DEVELOPER)
+
+        page = self.client.get(reverse("admin_tools:database"))
+        response = self.client.post(self.__delete_url(memory.pk), follow=True)
+
+        self.assertNotContains(page, "Lives in Sacramento")
+        self.assertContains(response, "That document no longer exists.")
+        self.assertTrue(MemoryDocument.objects.filter(pk=memory.pk).exists())
 
     def test_deleting_missing_document_shows_explicit_error(self):
         self.log_in_as(UserProfile.DEVELOPER)

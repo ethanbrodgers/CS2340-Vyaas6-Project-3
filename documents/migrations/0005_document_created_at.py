@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('documents', '0003_remove_textdocument_file'),
+        ('documents', '0004_memorydocument'),
     ]
 
     operations = [

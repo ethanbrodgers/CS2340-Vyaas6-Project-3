@@ -21,8 +21,8 @@ class DocumentManagementService:
         self.__embedder = embedder
 
     def list_documents(self):
-        """Return every document as a table row, ordered by title."""
-        documents = Document.objects.annotate(passage_total=Count("fragments"))
+        """Return every reference document as a table row, ordered by title."""
+        documents = self.__reference_documents().annotate(passage_total=Count("fragments"))
         return [self.__to_row(document) for document in documents.order_by("title", "id")]
 
     def add_text_document(self, title, text, citable=True):
@@ -60,15 +60,21 @@ class DocumentManagementService:
         logger.info("Deleted document %s (%s).", document_id, title)
         return title
 
+    @staticmethod
+    def __reference_documents():
+        # Chat memories are private facts about one user, not part of the shared dataset.
+        return Document.objects.filter(memorydocument__isnull=True)
+
     def __get_document(self, document_id):
         try:
-            return Document.objects.get(pk=document_id)
+            return self.__reference_documents().get(pk=document_id)
         except Document.DoesNotExist as error:
             raise DocumentNotFoundError(self.__NOT_FOUND_MESSAGE) from error
 
-    @staticmethod
-    def __with_passage_total(document_id):
-        return Document.objects.annotate(passage_total=Count("fragments")).get(pk=document_id)
+    def __with_passage_total(self, document_id):
+        return self.__reference_documents().annotate(passage_total=Count("fragments")).get(
+            pk=document_id
+        )
 
     @staticmethod
     def __reason(error):
@@ -86,7 +92,7 @@ class DocumentManagementService:
 
     def __type_label(self, document):
         try:
-            return document.specific().doc_type_label()
+            return document.doc_type_label()
         except NotImplementedError:
             logger.warning("Document %s has no specific document type.", document.pk)
             return self.__UNKNOWN_TYPE_LABEL

@@ -1,12 +1,19 @@
 import numpy as np
+from django.contrib.auth import get_user_model
 
-from documents.models import TextDocument
+from documents.models import MemoryDocument, TextDocument
 from proj3.interfaces.embedder_interface import EmbedderInterface
 
 
 def save_text_document(title, text, **fields):
     """Save a text document with the given raw text."""
     return TextDocument.objects.create(title=title, text=text, **fields)
+
+
+def save_memory_document(text, username="memory-owner"):
+    """Save a chat memory owned by a new or existing user."""
+    user, _ = get_user_model().objects.get_or_create(username=username)
+    return MemoryDocument.objects.create(title=text, text=text, user=user)
 
 
 class ConstantEmbedder(EmbedderInterface):

@@ -1,9 +1,14 @@
 from django.test import TestCase
 
 from documents.errors import DocumentIngestionError, DocumentNotFoundError
-from documents.models import Document, Fragment, TextDocument
+from documents.models import Document, Fragment, MemoryDocument, TextDocument
 from documents.services.document_management_service import DocumentManagementService
-from documents.tests.support import ConstantEmbedder, FailingEmbedder, save_text_document
+from documents.tests.support import (
+    ConstantEmbedder,
+    FailingEmbedder,
+    save_memory_document,
+    save_text_document,
+)
 
 
 class DocumentManagementListTests(TestCase):
@@ -62,12 +67,27 @@ class DocumentManagementListTests(TestCase):
 
         self.assertEqual(row.type_label, "Unknown")
 
-    def test_specific_returns_text_document(self):
-        document = save_text_document("FEMA Guide", "Text.")
+    def test_chat_memories_are_not_listed(self):
+        save_text_document("FEMA Guide", "Text.")
+        save_memory_document("Lives in Sacramento")
 
-        specific = Document.objects.get(pk=document.pk).specific()
+        rows = DocumentManagementService().list_documents()
 
-        self.assertIsInstance(specific, TextDocument)
+        self.assertEqual([row.title for row in rows], ["FEMA Guide"])
+
+    def test_chat_memory_cannot_be_reindexed(self):
+        memory = save_memory_document("Lives in Sacramento")
+
+        with self.assertRaises(DocumentNotFoundError):
+            DocumentManagementService(embedder=ConstantEmbedder()).reindex_document(memory.pk)
+
+    def test_chat_memory_cannot_be_deleted(self):
+        memory = save_memory_document("Lives in Sacramento")
+
+        with self.assertRaises(DocumentNotFoundError):
+            DocumentManagementService().delete_document(memory.pk)
+
+        self.assertTrue(MemoryDocument.objects.filter(pk=memory.pk).exists())
 
     def test_delete_removes_document_and_passages(self):
         document = save_text_document("FEMA Guide", "Text.")
