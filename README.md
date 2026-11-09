@@ -44,6 +44,21 @@ Set `ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL` in your `.env` file (see Setup ste
 
 The endpoint accepts a JSON `POST` to `/api/chat/` with a required `message` and an optional `conversation_id`. The response contains the `conversation_id` and an assistant `message`. Send the returned conversation ID with later messages to continue that chat. Anonymous conversations are scoped to the browser session.
 
+Each message (in `/api/chat/` and in `/api/conversations/<id>/`) has `role`, `content`, `sources`, and `warning`:
+
+- `sources` lists the documents the assistant cited, as `{"number", "title", "url"}`. The number matches the `[n]` markers in `content`. `url` is `null` if the document has since been deleted.
+- `warning` is a message for the user when document search failed and the answer is not based on the reference documents, and `null` otherwise.
+
+`/documents/<id>/view/` redirects to the page for a cited document. It returns 404 for missing or non-citable documents.
+
+## Reference documents
+
+The chatbot searches the documents loaded into the database before every reply. After setup and migrations, load the text files in `ragdocstxt/`:
+
+- `python manage.py load_ragdocs`
+- Each `.txt` file becomes a document titled with its file name. Run the command again after adding or editing files; existing documents are updated instead of duplicated. Documents whose files were deleted are not removed.
+- The first run takes a few minutes while the passages are embedded.
+
 ## Temporary chat page
 
 The browser chat page and its opening greeting are temporary prototypes for local testing, not required final frontend designs. The frontend team is free to replace, rework, or remove the page, its JavaScript, and its chat-specific styles. The root page route may also be changed or removed; coordinate any routing changes as needed. Keep the `/api/chat/` backend contract intact, or coordinate with the backend team before changing it.

@@ -11,7 +11,7 @@ urlpatterns = [
     path("api/conversations/", views.conversations, name="conversations"),
     path(
         "api/conversations/<int:conversation_id>/",
-        views.conversation_history,
-        name="conversation_history",
+        views.conversation,
+        name="conversation",
     ),
 ]

@@ -221,6 +221,8 @@ __marimo__/
 
 # Planning
 PLAN.md
+FEATURE_PLAN.md
+checklist.md
 
 # Collected static files
 staticfiles/
