@@ -7,18 +7,40 @@ from documents.tests.support import save_text_document
 from proj3.interfaces.embedder_interface import EmbedderInterface
 
 
+class ScriptedEmbedder(EmbedderInterface):
+    """Return a predetermined vector for each text."""
+
+    def __init__(self, vectors_by_text):
+        self.__vectors_by_text = vectors_by_text
+
+    def embed(self, texts):
+        rows = [
+            np.asarray(self.__vectors_by_text[text], dtype=np.float64)
+            for text in texts
+        ]
+        return np.vstack(rows)
+
+
 class CosineTests(SimpleTestCase):
     def test_identical_vectors_score_one(self):
-        self.assertAlmostEqual(VectorDB.__compare_vectors([1, 0], [1, 0]), 1.0)
+        score = self.__compare("left", [1, 0], "right", [1, 0])
+        self.assertAlmostEqual(score, 1.0)
 
     def test_perpendicular_vectors_score_zero(self):
-        self.assertAlmostEqual(VectorDB.__compare_vectors([1, 0], [0, 1]), 0.0)
+        score = self.__compare("left", [1, 0], "right", [0, 1])
+        self.assertAlmostEqual(score, 0.0)
 
     def test_opposite_vectors_score_zero(self):
-        self.assertAlmostEqual(VectorDB.__compare_vectors([1, 0], [-1, 0]), 0.0)
+        score = self.__compare("left", [1, 0], "right", [-1, 0])
+        self.assertAlmostEqual(score, 0.0)
 
     def test_zero_vector_scores_zero(self):
-        self.assertEqual(VectorDB.__compare_vectors([0, 0], [1, 0]), 0.0)
+        score = self.__compare("left", [0, 0], "right", [1, 0])
+        self.assertEqual(score, 0.0)
+
+    def __compare(self, text1, vector1, text2, vector2):
+        embedder = ScriptedEmbedder({text1: vector1, text2: vector2})
+        return VectorDB.compare_text(text1, text2, embedder=embedder)
 
 
 class FakeEmbedder(EmbedderInterface):
