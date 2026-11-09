@@ -81,6 +81,7 @@ class DocumentManagementService:
             type_label=self.__type_label(document),
             citable=document.citable,
             passage_count=document.passage_total,
+            created_at=document.created_at,
         )
 
     def __type_label(self, document):

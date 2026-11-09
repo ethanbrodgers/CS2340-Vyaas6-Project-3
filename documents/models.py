@@ -7,6 +7,8 @@ class Document(models.Model):
     title = models.CharField(max_length=255)
     text = models.TextField(blank=True)
     citable = models.BooleanField(default=True)
+    # Empty for documents added before this field existed.
+    created_at = models.DateTimeField(auto_now_add=True, null=True)
 
     def doc_type_label(self):
         """Return the label shown for this document type."""

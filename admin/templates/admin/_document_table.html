@@ -8,6 +8,7 @@
 				<th scope="col">Citable</th>
 				<th scope="col" class="text-right">Passages</th>
 				<th scope="col">Status</th>
+				<th scope="col">Added</th>
 				<th scope="col"><span class="sr-only">Actions</span></th>
 			</tr>
 		</thead>
@@ -25,6 +26,13 @@
 					<span class="document-status document-status-not-ready"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> Not ready</span>
 					{% endif %}
 				</td>
+				<td class="document-added">
+					{% if document.created_at %}
+					<time datetime="{{ document.created_at|date:'c' }}">{{ document.created_at|date:"Y-m-d H:i" }}</time>
+					{% else %}
+					Unknown
+					{% endif %}
+				</td>
 				<td>
 					<div class="document-actions">
 						{% include "admin/_document_reindex_form.html" %}
@@ -37,5 +45,5 @@
 	</table>
 </div>
 {% else %}
-<p class="dev-empty-state">No documents yet.</p>
+<p class="dev-empty-state">No documents yet. Use <strong>Add document</strong> to upload one.</p>
 {% endif %}

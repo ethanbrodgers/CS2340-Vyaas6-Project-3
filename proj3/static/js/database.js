@@ -1,9 +1,31 @@
-// Confirms document deletes and shows busy states while documents are added or re-indexed.
+// Opens the add-document dialog, confirms deletes, and shows busy states while documents are added or re-indexed.
 document.addEventListener("DOMContentLoaded", () => {
+    setUpUploadDialog();
     setUpUploadButton();
     setUpReindexButtons();
     setUpDeleteConfirmation();
 });
+
+function setUpUploadDialog() {
+    const dialog = document.getElementById("document-upload-dialog");
+    const openButton = document.getElementById("document-upload-open");
+    if (!(dialog instanceof HTMLDialogElement) || !(openButton instanceof HTMLButtonElement)) {
+        return;
+    }
+    const open = () => {
+        dialog.showModal();
+        dialog.querySelector("input:not([type=hidden]), textarea")?.focus();
+    };
+
+    openButton.addEventListener("click", open);
+    dialog.querySelectorAll("[data-dialog-close]").forEach((button) => {
+        button.addEventListener("click", () => dialog.close());
+    });
+    // A rejected upload comes back with errors, so show the form again instead of hiding them.
+    if (dialog.hasAttribute("data-open-on-load")) {
+        open();
+    }
+}
 
 function setUpReindexButtons() {
     document.querySelectorAll(".document-reindex-form").forEach((form) => {

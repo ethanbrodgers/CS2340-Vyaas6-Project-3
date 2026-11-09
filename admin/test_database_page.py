@@ -44,6 +44,24 @@ class DatabasePageTests(RoleLoginTestCase):
         self.assertContains(response, "Not ready")
         self.assertNotContains(response, "No documents yet.")
 
+    def test_table_shows_date_added(self):
+        document = save_text_document("FEMA Appeals Guide", "Text.")
+        self.log_in_as(UserProfile.DEVELOPER)
+
+        response = self.client.get(reverse("admin_tools:database"))
+
+        self.assertContains(response, "<th scope=\"col\">Added</th>", html=True)
+        self.assertContains(response, document.created_at.strftime("%Y-%m-%d %H:%M"))
+
+    def test_table_shows_unknown_for_document_without_date(self):
+        document = save_text_document("FEMA Appeals Guide", "Text.")
+        Document.objects.filter(pk=document.pk).update(created_at=None)
+        self.log_in_as(UserProfile.DEVELOPER)
+
+        response = self.client.get(reverse("admin_tools:database"))
+
+        self.assertContains(response, "Unknown")
+
     def test_administrator_can_open_page(self):
         self.log_in_as(UserProfile.ADMINISTRATOR)
 
@@ -142,6 +160,19 @@ class DocumentUploadTests(RoleLoginTestCase):
         self.assertContains(response, reverse("admin_tools:document_upload"))
         self.assertContains(response, 'enctype="multipart/form-data"')
         self.assertContains(response, "Chatbot can cite this")
+
+    def test_upload_form_is_in_dialog_opened_by_button(self):
+        response = self.client.get(reverse("admin_tools:database"))
+
+        self.assertContains(response, 'id="document-upload-open"')
+        self.assertContains(response, 'aria-controls="document-upload-dialog"')
+        self.assertContains(response, '<dialog\n\t\tid="document-upload-dialog"')
+        self.assertNotContains(response, "data-open-on-load")
+
+    def test_rejected_upload_reopens_dialog(self):
+        response = self.__upload(None)
+
+        self.assertContains(response, "data-open-on-load", status_code=400)
 
     def test_upload_without_title_uses_file_name(self):
         response = self.__upload(self.__file("shelter-guide.txt", b"Find a shelter near you."))

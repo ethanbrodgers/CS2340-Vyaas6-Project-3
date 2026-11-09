@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from datetime import datetime
 
 
 @dataclass(frozen=True)
@@ -10,6 +11,7 @@ class DocumentRow:
     type_label: str
     citable: bool
     passage_count: int
+    created_at: datetime | None
 
     @property
     def is_ready(self):

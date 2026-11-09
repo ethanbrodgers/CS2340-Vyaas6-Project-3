@@ -38,6 +38,22 @@ class DocumentManagementListTests(TestCase):
         self.assertEqual(row.passage_count, 0)
         self.assertFalse(row.is_ready)
 
+    def test_row_includes_date_added(self):
+        document = save_text_document("FEMA Guide", "Text.")
+
+        row = DocumentManagementService().list_documents()[0]
+
+        self.assertIsNotNone(row.created_at)
+        self.assertEqual(row.created_at, document.created_at)
+
+    def test_document_saved_before_dates_has_no_date_added(self):
+        document = save_text_document("FEMA Guide", "Text.")
+        Document.objects.filter(pk=document.pk).update(created_at=None)
+
+        row = DocumentManagementService().list_documents()[0]
+
+        self.assertIsNone(row.created_at)
+
     def test_document_without_specific_type_is_labeled_unknown(self):
         Document.objects.create(title="Loose Document", text="Text.")
 

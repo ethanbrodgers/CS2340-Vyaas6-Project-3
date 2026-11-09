@@ -32,8 +32,11 @@
 		{{ upload_form.citable }}
 		<label class="form-check-label" for="{{ upload_form.citable.id_for_label }}">{{ upload_form.citable.label }}</label>
 	</div>
-	<button id="document-upload-submit" type="submit" class="btn btn-primary">
-		<i class="bi bi-upload" aria-hidden="true"></i>
-		<span>Add document</span>
-	</button>
+	<div class="form-dialog-actions">
+		<button type="button" class="btn btn-outline-secondary" data-dialog-close>Cancel</button>
+		<button id="document-upload-submit" type="submit" class="btn btn-primary">
+			<i class="bi bi-upload" aria-hidden="true"></i>
+			<span>Add document</span>
+		</button>
+	</div>
 </form>
