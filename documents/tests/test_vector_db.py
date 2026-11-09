@@ -1,7 +1,8 @@
 import numpy as np
+from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase
 
-from documents.models import TextDocument
+from documents.models import MemoryDocument, TextDocument
 from documents.services.vector_db import VectorDB
 from documents.tests.support import save_text_document
 from proj3.interfaces.embedder_interface import EmbedderInterface
@@ -94,3 +95,28 @@ class VectorDBTests(TestCase):
 
         self.assertEqual(fragments[0].document.title, "Shelter")
         self.assertNotIn("Weather", [fragment.document.title for fragment in fragments])
+
+    def test_memory_fragments_are_limited_to_the_owner(self):
+        owner = get_user_model().objects.create_user(username="owner", password="password")
+        other = get_user_model().objects.create_user(username="other", password="password")
+        memory = MemoryDocument.objects.create(
+            user=owner,
+            title="Housing need",
+            text="The user needs temporary housing.",
+        )
+        save_text_document("Shelter", "Temporary housing is open nearby.")
+        embedder = FakeEmbedder()
+        VectorDB.ingest_document(memory, embedder=embedder)
+        VectorDB.ingest_document(TextDocument.objects.get(title="Shelter"), embedder=embedder)
+
+        owner_titles = self.__titles("where can I stay tonight", owner, embedder)
+        other_titles = self.__titles("where can I stay tonight", other, embedder)
+
+        self.assertIn("Housing need", owner_titles)
+        self.assertIn("Shelter", owner_titles)
+        self.assertNotIn("Housing need", other_titles)
+        self.assertIn("Shelter", other_titles)
+
+    def __titles(self, prompt, user, embedder):
+        fragments = VectorDB.retrieve_fragments(prompt, user, embedder=embedder)
+        return [fragment.document.title for fragment in fragments]

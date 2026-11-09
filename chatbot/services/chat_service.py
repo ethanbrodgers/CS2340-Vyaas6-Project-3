@@ -1,12 +1,18 @@
 # Manages chat conversations, validates input, and stores assistant responses.
+import logging
+import threading
 import time
 
-from django.db import transaction
+from django.contrib.auth import get_user_model
+from django.db import close_old_connections, transaction
 
 from chatbot.errors import ChatNotFoundError, ChatValidationError
 from chatbot.models import Chat, ChatMessage
+from chatbot.services.chat_memory import ChatMemory
 from proj3.interfaces.ai_model_interface import AIModelError, AIModelInterface
 from proj3.services.claude_ai_model import ClaudeAIModel
+
+logger = logging.getLogger(__name__)
 
 
 class ChatService:
@@ -15,12 +21,10 @@ class ChatService:
     __MAX_MESSAGE_LENGTH = 4000
     # Even, so the trimmed history always starts with a user turn.
     __MAX_HISTORY_MESSAGES = 20
-    __SYSTEM_PROMPT = (
-        "You help people think through relocation after natural disasters. "
-        "Give clear, practical, empathetic answers. Do not claim to know current "
-        "conditions or official instructions unless they are provided. For "
-        "immediate danger, direct the user to local emergency services."
-    )
+    __SYSTEM_PROMPT = """
+    You help people think through relocation after natural disasters.
+    Give clear, practical, empathetic answers. Do not claim to know current conditions or official instructions unless they are provided. For immediate danger, direct the user to local emergency services.
+    """
 
     def __init__(self, ai_model: AIModelInterface | None = None):
         self.__ai_model = ai_model or ClaudeAIModel()
@@ -33,7 +37,9 @@ class ChatService:
         started = time.perf_counter()
         response = self.__ai_model.generate_response(self.__SYSTEM_PROMPT, messages)
         response_time = round((time.perf_counter() - started) * 1000)
-        return self.__save_exchange(chat, clean_message, response, response_time)
+        reply = self.__save_exchange(chat, clean_message, response, response_time)
+        self.__schedule_memory_extraction(user, clean_message, reply.content)
+        return reply
 
     def list_conversations(self, user):
         """Return the signed-in user's conversations with display titles."""
@@ -83,6 +89,26 @@ class ChatService:
         if not session_key:
             raise ChatValidationError("A browser session is required to start a chat.")
         return {"user": None, "session_key": session_key}
+
+    def __schedule_memory_extraction(self, user, user_message, assistant_message):
+        if not getattr(user, "is_authenticated", False):
+            return
+        thread = threading.Thread(
+            target=self.__extract_memory_in_background,
+            args=(user.pk, user_message, assistant_message),
+            daemon=True,
+        )
+        thread.start()
+
+    def __extract_memory_in_background(self, user_id, user_message, assistant_message):
+        close_old_connections()
+        try:
+            user = get_user_model().objects.get(pk=user_id)
+            ChatMemory.extract_memory(user, user_message, assistant_message)
+        except Exception:
+            logger.exception("Could not save chat memory for user %s.", user_id)
+        finally:
+            close_old_connections()
 
     def __messages_for_model(self, chat, message):
         history = chat.get_history(limit=self.__MAX_HISTORY_MESSAGES) if chat.pk else []
