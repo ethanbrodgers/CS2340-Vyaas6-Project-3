@@ -1,4 +1,6 @@
 # Verifies chat service behavior and conversation persistence.
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
@@ -125,6 +127,57 @@ class ChatServiceTests(TestCase):
 
         self.assertEqual(Chat.objects.count(), 0)
 
+    @patch("chatbot.services.chat_service.threading.Thread")
+    def test_signed_in_send_starts_memory_extraction(self, thread_cls):
+        user = get_user_model().objects.create_user(username="owner", password="password")
+        reply = ChatService(FakeAIModel()).send_message(
+            "  Flood water entered my house.  ",
+            user=user,
+        )
+
+        thread_cls.assert_called_once()
+        self.assertTrue(thread_cls.call_args.kwargs["daemon"])
+        self.assertEqual(
+            thread_cls.call_args.kwargs["args"],
+            (user.pk, "Flood water entered my house.", reply.content),
+        )
+        thread_cls.return_value.start.assert_called_once()
+
+    @patch("chatbot.services.chat_service.threading.Thread")
+    def test_guest_send_does_not_extract_memory(self, thread_cls):
+        ChatService(FakeAIModel()).send_message("Hello", session_key="browser")
+
+        thread_cls.assert_not_called()
+
+    @patch("chatbot.services.chat_service.threading.Thread")
+    def test_provider_failure_does_not_extract_memory(self, thread_cls):
+        model = FakeAIModel()
+        model.generate_response = self.__raise_provider_error
+
+        with self.assertRaises(AIModelError):
+            ChatService(model).send_message("Hello", user=self.__user("owner"))
+
+        thread_cls.assert_not_called()
+
+    @patch("chatbot.services.chat_service.close_old_connections")
+    @patch(
+        "chatbot.services.chat_service.ChatMemory.extract_memory",
+        side_effect=RuntimeError("boom"),
+    )
+    def test_memory_extraction_failure_is_logged(self, extract_memory, close_connections):
+        user = self.__user("owner")
+
+        with self.assertLogs("chatbot.services.chat_service", level="ERROR") as logs:
+            ChatService(FakeAIModel())._ChatService__extract_memory_in_background(
+                user.pk,
+                "Hello",
+                "Reply",
+            )
+
+        self.assertTrue(any("Could not save chat memory" in message for message in logs.output))
+        extract_memory.assert_called_once()
+        close_connections.assert_called()
+
     def test_rejects_anonymous_message_without_session(self):
         with self.assertRaises(ChatValidationError):
             ChatService(FakeAIModel()).send_message("Hello", session_key="")
@@ -140,6 +193,10 @@ class ChatServiceTests(TestCase):
         self.assertEqual(len(sent), 21)
         self.assertEqual(sent[0], {"role": "user", "content": "Turn 1"})
         self.assertEqual(sent[-1], {"role": "user", "content": "Turn 11"})
+
+    @staticmethod
+    def __user(username):
+        return get_user_model().objects.create_user(username=username, password="password")
 
     @staticmethod
     def __raise_provider_error(system_prompt, messages):
@@ -207,7 +264,15 @@ class ChatServiceSourceTests(TestCase):
 
         self.assertEqual(model.calls[1][1][1], {"role": "assistant", "content": "Apply first."})
 
-    def test_history_includes_saved_sources(self):
+    @patch("chatbot.services.chat_service.threading.Thread")
+    def test_memory_extraction_gets_reply_without_citation_markers(self, thread_cls):
+        user = get_user_model().objects.create_user(username="owner", password="password")
+        ChatService(FakeAIModel("Apply first [1]."), self.retriever).send_message("Help", user=user)
+
+        self.assertEqual(thread_cls.call_args.kwargs["args"], (user.pk, "Help", "Apply first."))
+
+    @patch("chatbot.services.chat_service.threading.Thread")
+    def test_history_includes_saved_sources(self, thread_cls):
         user = get_user_model().objects.create_user(username="owner", password="password")
         service = ChatService(FakeAIModel("Apply first [1]."), self.retriever)
         chat_id = service.send_message("Help", user=user).chat_id

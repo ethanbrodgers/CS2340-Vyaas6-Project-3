@@ -1,26 +1,49 @@
 from unittest.mock import patch
 
 import numpy as np
+from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase
 
-from documents.models import Document, TextDocument
+from documents.models import Document, MemoryDocument, TextDocument
 from documents.services.vector_db import VectorDB
 from documents.tests.support import save_text_document
 from proj3.interfaces.embedder_interface import EmbedderInterface
 
 
+class ScriptedEmbedder(EmbedderInterface):
+    """Return a predetermined vector for each text."""
+
+    def __init__(self, vectors_by_text):
+        self.__vectors_by_text = vectors_by_text
+
+    def embed(self, texts):
+        rows = [
+            np.asarray(self.__vectors_by_text[text], dtype=np.float64)
+            for text in texts
+        ]
+        return np.vstack(rows)
+
+
 class CosineTests(SimpleTestCase):
     def test_identical_vectors_score_one(self):
-        self.assertAlmostEqual(VectorDB.compare_vectors([1, 0], [1, 0]), 1.0)
+        score = self.__compare("left", [1, 0], "right", [1, 0])
+        self.assertAlmostEqual(score, 1.0)
 
     def test_perpendicular_vectors_score_zero(self):
-        self.assertAlmostEqual(VectorDB.compare_vectors([1, 0], [0, 1]), 0.0)
+        score = self.__compare("left", [1, 0], "right", [0, 1])
+        self.assertAlmostEqual(score, 0.0)
 
     def test_opposite_vectors_score_zero(self):
-        self.assertAlmostEqual(VectorDB.compare_vectors([1, 0], [-1, 0]), 0.0)
+        score = self.__compare("left", [1, 0], "right", [-1, 0])
+        self.assertAlmostEqual(score, 0.0)
 
     def test_zero_vector_scores_zero(self):
-        self.assertEqual(VectorDB.compare_vectors([0, 0], [1, 0]), 0.0)
+        score = self.__compare("left", [0, 0], "right", [1, 0])
+        self.assertEqual(score, 0.0)
+
+    def __compare(self, text1, vector1, text2, vector2):
+        embedder = ScriptedEmbedder({text1: vector1, text2: vector2})
+        return VectorDB.compare_text(text1, text2, embedder=embedder)
 
 
 class FakeEmbedder(EmbedderInterface):
@@ -104,3 +127,28 @@ class VectorDBTests(TestCase):
             fragments = VectorDB.retrieve_fragments("housing", user=None, embedder=FakeEmbedder())
 
         self.assertEqual([fragment.document.title for fragment in fragments], ["Shown"])
+
+    def test_memory_fragments_are_limited_to_the_owner(self):
+        owner = get_user_model().objects.create_user(username="owner", password="password")
+        other = get_user_model().objects.create_user(username="other", password="password")
+        memory = MemoryDocument.objects.create(
+            user=owner,
+            title="Housing need",
+            text="The user needs temporary housing.",
+        )
+        save_text_document("Shelter", "Temporary housing is open nearby.")
+        embedder = FakeEmbedder()
+        VectorDB.ingest_document(memory, embedder=embedder)
+        VectorDB.ingest_document(TextDocument.objects.get(title="Shelter"), embedder=embedder)
+
+        owner_titles = self.__titles("where can I stay tonight", owner, embedder)
+        other_titles = self.__titles("where can I stay tonight", other, embedder)
+
+        self.assertIn("Housing need", owner_titles)
+        self.assertIn("Shelter", owner_titles)
+        self.assertNotIn("Housing need", other_titles)
+        self.assertIn("Shelter", other_titles)
+
+    def __titles(self, prompt, user, embedder):
+        fragments = VectorDB.retrieve_fragments(prompt, user, embedder=embedder)
+        return [fragment.document.title for fragment in fragments]

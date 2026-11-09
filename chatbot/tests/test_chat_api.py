@@ -167,9 +167,10 @@ class ChatAPISourceTests(TestCase):
         )
         self.client.force_login(user)
 
+    @patch("chatbot.services.chat_service.threading.Thread")
     @patch("chatbot.services.chat_service.VectorDBRetriever", FailingRetriever)
     @patch("chatbot.services.chat_service.ClaudeAIModel")
-    def test_search_failure_returns_answer_with_warning(self, model_class):
+    def test_search_failure_returns_answer_with_warning(self, model_class, thread_cls):
         model_class.return_value = FakeAIModel("Here is general guidance.")
 
         response = self.client.post(

@@ -15,6 +15,7 @@ class ChatPromptBuilderTests(SimpleTestCase):
         self.assertIn('<source number="1">\nTitle: Doc 4\n\nShelter is open.\n</source>', prompt)
         self.assertIn("<background>\nQuiet\n</background>", prompt)
         self.assertIn("cite it right after that sentence", prompt)
+        self.assertIn("facts the user shared in earlier conversations", prompt)
 
     def test_says_when_nothing_matched(self):
         prompt = ChatPromptBuilder().build(SourceSet([]))

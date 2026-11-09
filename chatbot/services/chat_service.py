@@ -1,8 +1,10 @@
 # Manages chat conversations, grounds replies in reference documents, and stores the results.
 import logging
+import threading
 import time
 
-from django.db import transaction
+from django.contrib.auth import get_user_model
+from django.db import close_old_connections, transaction
 
 from chatbot.errors import ChatNotFoundError, ChatValidationError
 from chatbot.interfaces.document_retriever_interface import (
@@ -10,6 +12,7 @@ from chatbot.interfaces.document_retriever_interface import (
     DocumentRetrieverInterface,
 )
 from chatbot.models import Chat, ChatMessage
+from chatbot.services.chat_memory import ChatMemory
 from chatbot.services.chat_prompt_builder import ChatPromptBuilder
 from chatbot.services.citation_extractor import CitationExtractor
 from chatbot.services.source_set import SourceSet
@@ -50,7 +53,10 @@ class ChatService:
             response_time_ms=round((time.perf_counter() - started) * 1000),
             sources_unavailable=not source_set.available,
         )
-        return self.__save_exchange(chat, clean_message, reply, cited_sources)
+        self.__save_exchange(chat, clean_message, reply, cited_sources)
+        memory_text = CitationExtractor.strip_markers(reply.content)
+        self.__schedule_memory_extraction(user, clean_message, memory_text)
+        return reply
 
     def list_conversations(self, user):
         """Return the signed-in user's conversations with display titles."""
@@ -125,6 +131,26 @@ class ChatService:
         if not content:
             raise AIModelError("The language model returned an empty response.")
         return content, cited_sources
+
+    def __schedule_memory_extraction(self, user, user_message, assistant_message):
+        if not getattr(user, "is_authenticated", False):
+            return
+        thread = threading.Thread(
+            target=self.__extract_memory_in_background,
+            args=(user.pk, user_message, assistant_message),
+            daemon=True,
+        )
+        thread.start()
+
+    def __extract_memory_in_background(self, user_id, user_message, assistant_message):
+        close_old_connections()
+        try:
+            user = get_user_model().objects.get(pk=user_id)
+            ChatMemory.extract_memory(user, user_message, assistant_message)
+        except Exception:
+            logger.exception("Could not save chat memory for user %s.", user_id)
+        finally:
+            close_old_connections()
 
     def __messages_for_model(self, chat, message):
         history = chat.get_history(limit=self.__MAX_HISTORY_MESSAGES) if chat.pk else []
