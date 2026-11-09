@@ -40,12 +40,7 @@ def chat(request):
         return JsonResponse({"error": "The assistant is not available right now."}, status=503)
     except AIModelError:
         return JsonResponse({"error": "The assistant could not generate a response."}, status=502)
-    return JsonResponse(
-        {
-            "conversation_id": reply.chat_id,
-            "message": {"role": reply.role, "content": reply.content},
-        }
-    )
+    return JsonResponse({"conversation_id": reply.chat_id, "message": reply.as_dict()})
 
 
 @require_GET

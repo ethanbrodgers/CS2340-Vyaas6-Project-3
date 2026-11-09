@@ -31,6 +31,14 @@ class Document(models.Model):
         return specific.available_to(user)
 
     @classmethod
+    def get_viewable(cls, document_id, user):
+        """Return the citable document if the user may see it, else raise DoesNotExist."""
+        document = cls.objects.get(pk=document_id, citable=True)
+        if not document.available_to(user):
+            raise cls.DoesNotExist
+        return document
+
+    @classmethod
     def delete_all(cls):
         """Delete every document and its fragments."""
         cls.objects.all().delete()

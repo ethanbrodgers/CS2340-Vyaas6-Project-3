@@ -40,8 +40,7 @@ class ChatPageTests(TestCase):
     def test_page_csrf_token_allows_chat_api_post(self, service_class):
         service_class.return_value.send_message.return_value = SimpleNamespace(
             chat_id=12,
-            role="assistant",
-            content="A sample reply.",
+            as_dict=lambda: {"role": "assistant", "content": "A sample reply."},
         )
         client = Client(enforce_csrf_checks=True)
         client.force_login(self.user)

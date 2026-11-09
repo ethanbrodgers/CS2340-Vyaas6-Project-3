@@ -1,8 +1,10 @@
+from unittest.mock import patch
+
 import numpy as np
 from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase
 
-from documents.models import MemoryDocument, TextDocument
+from documents.models import Document, MemoryDocument, TextDocument
 from documents.services.vector_db import VectorDB
 from documents.tests.support import save_text_document
 from proj3.interfaces.embedder_interface import EmbedderInterface
@@ -95,6 +97,36 @@ class VectorDBTests(TestCase):
 
         self.assertEqual(fragments[0].document.title, "Shelter")
         self.assertNotIn("Weather", [fragment.document.title for fragment in fragments])
+
+    def test_retrieval_does_not_load_full_document_text(self):
+        document = save_text_document("Shelter", "Temporary housing is open nearby.")
+        VectorDB.ingest_document(document, embedder=FakeEmbedder())
+
+        fragments = VectorDB.retrieve_fragments("housing", user=None, embedder=FakeEmbedder())
+
+        self.assertIn("text", fragments[0].document.get_deferred_fields())
+
+    def test_retrieval_finds_new_text_after_reingest(self):
+        document = save_text_document("Notes", "Rain is expected.")
+        VectorDB.ingest_document(document, embedder=FakeEmbedder())
+        VectorDB.retrieve_fragments("housing", user=None, embedder=FakeEmbedder())
+
+        document.text = "Temporary housing is open."
+        document.save()
+        VectorDB.ingest_document(document, embedder=FakeEmbedder())
+        fragments = VectorDB.retrieve_fragments("housing", user=None, embedder=FakeEmbedder())
+
+        self.assertEqual([fragment.content for fragment in fragments], ["Temporary housing is open."])
+
+    def test_retrieval_skips_documents_the_user_cannot_see(self):
+        for title in ("Hidden", "Shown"):
+            document = save_text_document(title, "Temporary housing is open nearby.")
+            VectorDB.ingest_document(document, embedder=FakeEmbedder())
+
+        with patch.object(Document, "available_to", lambda doc, user: doc.title != "Hidden"):
+            fragments = VectorDB.retrieve_fragments("housing", user=None, embedder=FakeEmbedder())
+
+        self.assertEqual([fragment.document.title for fragment in fragments], ["Shown"])
 
     def test_memory_fragments_are_limited_to_the_owner(self):
         owner = get_user_model().objects.create_user(username="owner", password="password")

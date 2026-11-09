@@ -1,4 +1,4 @@
-# Manages chat conversations, validates input, and stores assistant responses.
+# Manages chat conversations, grounds replies in reference documents, and stores the results.
 import logging
 import threading
 import time
@@ -7,8 +7,16 @@ from django.contrib.auth import get_user_model
 from django.db import close_old_connections, transaction
 
 from chatbot.errors import ChatNotFoundError, ChatValidationError
+from chatbot.interfaces.document_retriever_interface import (
+    DocumentRetrievalError,
+    DocumentRetrieverInterface,
+)
 from chatbot.models import Chat, ChatMessage
 from chatbot.services.chat_memory import ChatMemory
+from chatbot.services.chat_prompt_builder import ChatPromptBuilder
+from chatbot.services.citation_extractor import CitationExtractor
+from chatbot.services.source_set import SourceSet
+from chatbot.services.vector_db_retriever import VectorDBRetriever
 from proj3.interfaces.ai_model_interface import AIModelError, AIModelInterface
 from proj3.services.claude_ai_model import ClaudeAIModel
 
@@ -16,29 +24,38 @@ logger = logging.getLogger(__name__)
 
 
 class ChatService:
-    """Coordinate conversation history and assistant responses."""
+    """Coordinate conversation history, document search, and assistant responses."""
 
     __MAX_MESSAGE_LENGTH = 4000
     # Even, so the trimmed history always starts with a user turn.
     __MAX_HISTORY_MESSAGES = 20
-    __SYSTEM_PROMPT = """
-    You help people think through relocation after natural disasters.
-    Give clear, practical, empathetic answers. Do not claim to know current conditions or official instructions unless they are provided. For immediate danger, direct the user to local emergency services.
-    """
 
-    def __init__(self, ai_model: AIModelInterface | None = None):
+    def __init__(
+        self,
+        ai_model: AIModelInterface | None = None,
+        retriever: DocumentRetrieverInterface | None = None,
+        prompt_builder: ChatPromptBuilder | None = None,
+    ):
         self.__ai_model = ai_model or ClaudeAIModel()
+        self.__retriever = retriever or VectorDBRetriever()
+        self.__prompt_builder = prompt_builder or ChatPromptBuilder()
 
     def send_message(self, message, conversation_id=None, user=None, session_key=""):
-        """Save a user turn and return the assistant's saved reply."""
+        """Save a user turn and return the assistant's saved, cited reply."""
         clean_message = self.__validate_message(message)
         chat = self.__get_chat(conversation_id, user, session_key)
-        messages = self.__messages_for_model(chat, clean_message)
         started = time.perf_counter()
-        response = self.__ai_model.generate_response(self.__SYSTEM_PROMPT, messages)
-        response_time = round((time.perf_counter() - started) * 1000)
-        reply = self.__save_exchange(chat, clean_message, response, response_time)
-        self.__schedule_memory_extraction(user, clean_message, reply.content)
+        source_set = self.__find_sources(self.__search_text(chat, clean_message), user)
+        content, cited_sources = self.__generate_reply(chat, clean_message, source_set)
+        reply = ChatMessage(
+            role=ChatMessage.Role.ASSISTANT,
+            content=content,
+            response_time_ms=round((time.perf_counter() - started) * 1000),
+            sources_unavailable=not source_set.available,
+        )
+        self.__save_exchange(chat, clean_message, reply, cited_sources)
+        memory_text = CitationExtractor.strip_markers(reply.content)
+        self.__schedule_memory_extraction(user, clean_message, memory_text)
         return reply
 
     def list_conversations(self, user):
@@ -51,9 +68,9 @@ class ChatService:
         ]
 
     def get_conversation_history(self, user, conversation_id):
-        """Return history only when the conversation belongs to the user."""
+        """Return history, with sources, only when the conversation belongs to the user."""
         chat = self.__get_chat(conversation_id, user, "")
-        return chat.get_history()
+        return chat.get_display_history()
 
     def __validate_message(self, message):
         if not isinstance(message, str) or not message.strip():
@@ -90,6 +107,31 @@ class ChatService:
             raise ChatValidationError("A browser session is required to start a chat.")
         return {"user": None, "session_key": session_key}
 
+    @staticmethod
+    def __search_text(chat, message):
+        # Follow-ups like "What if they deny me?" need the previous question to find anything.
+        # The new message goes first so it survives if the embedder cuts off long text.
+        previous = chat.get_latest_user_message()
+        return f"{message}\n{previous}" if previous else message
+
+    def __find_sources(self, search_text, user):
+        try:
+            return SourceSet(self.__retriever.retrieve(search_text, user))
+        except DocumentRetrievalError:
+            logger.warning("Answering without reference documents because search failed.")
+            return SourceSet.unavailable()
+
+    def __generate_reply(self, chat, message, source_set):
+        system_prompt = self.__prompt_builder.build(source_set)
+        messages = self.__messages_for_model(chat, message)
+        response = self.__ai_model.generate_response(system_prompt, messages)
+        if not isinstance(response, str):
+            raise AIModelError("The language model returned an unexpected response.")
+        content, cited_sources = CitationExtractor(source_set).extract(response)
+        if not content:
+            raise AIModelError("The language model returned an empty response.")
+        return content, cited_sources
+
     def __schedule_memory_extraction(self, user, user_message, assistant_message):
         if not getattr(user, "is_authenticated", False):
             return
@@ -112,24 +154,23 @@ class ChatService:
 
     def __messages_for_model(self, chat, message):
         history = chat.get_history(limit=self.__MAX_HISTORY_MESSAGES) if chat.pk else []
+        history = [self.__without_old_citations(turn) for turn in history]
         return history + [{"role": ChatMessage.Role.USER, "content": message}]
 
     @staticmethod
-    def __save_exchange(chat, message, response, response_time):
-        if not isinstance(response, str) or not response.strip():
-            raise AIModelError("The language model returned an empty response.")
+    def __without_old_citations(turn):
+        # Old [n] markers refer to earlier sources and would clash with this message's numbering.
+        if turn["role"] != ChatMessage.Role.ASSISTANT:
+            return turn
+        return {"role": turn["role"], "content": CitationExtractor.strip_markers(turn["content"])}
+
+    @staticmethod
+    def __save_exchange(chat, message, reply, cited_sources):
         with transaction.atomic():
             chat.save()
-            ChatMessage.objects.create(
-                chat=chat,
-                role=ChatMessage.Role.USER,
-                content=message,
-            )
-            assistant_message = ChatMessage.objects.create(
-                chat=chat,
-                role=ChatMessage.Role.ASSISTANT,
-                content=response.strip(),
-                response_time_ms=response_time,
-            )
+            ChatMessage.objects.create(chat=chat, role=ChatMessage.Role.USER, content=message)
+            reply.chat = chat
+            reply.save()
+            reply.add_citations(cited_sources)
             chat.save(update_fields=["updated_at"])
-        return assistant_message
+        return reply
