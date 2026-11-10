@@ -1,0 +1,5 @@
+{% for usage in usage_log %}
+	{% include "admin/_user_usage.html" %}
+{% empty %}
+	<p class="text-muted">No chats have been logged yet.</p>
+{% endfor %}

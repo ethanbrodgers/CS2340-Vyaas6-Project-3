@@ -1,10 +1,9 @@
 # Extracts durable user facts from one chat turn and stores them for retrieval.
-import json
-
 from chatbot.errors import ChatMemoryError
 from documents.models import MemoryDocument
 from documents.services.vector_db import VectorDB
 from proj3.services.claude_ai_model import ClaudeAIModel
+from proj3.services.json_response_parser import JsonResponseParser
 
 
 class ChatMemory:
@@ -62,32 +61,13 @@ class ChatMemory:
 
     @classmethod
     def __parse_documents(cls, response):
-        payload = cls.__load_payload(response)
+        payload = JsonResponseParser(ChatMemoryError, "Memory").parse(response)
         documents = payload.get("documents") if isinstance(payload, dict) else None
         if not isinstance(documents, list):
             raise ChatMemoryError(
                 "Memory response must be a JSON object with a documents list."
             )
         return [cls.__valid_document(item) for item in documents]
-
-    @classmethod
-    def __load_payload(cls, response):
-        if not isinstance(response, str) or not response.strip():
-            raise ChatMemoryError("Memory response must be JSON text.")
-        try:
-            return json.loads(cls.__strip_fence(response))
-        except json.JSONDecodeError as error:
-            raise ChatMemoryError("Memory response was not valid JSON.") from error
-
-    @staticmethod
-    def __strip_fence(response):
-        text = response.strip()
-        if not text.startswith("```"):
-            return text
-        lines = text.splitlines()[1:]
-        if lines and lines[-1].strip().startswith("```"):
-            lines = lines[:-1]
-        return "\n".join(lines).strip()
 
     @classmethod
     def __valid_document(cls, item):

@@ -5,6 +5,7 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
 from admin.forms import DocumentUploadForm
+from admin.services.usage_log_service import UsageLogService
 from documents.errors import DocumentIngestionError, DocumentNotFoundError
 from documents.services.document_management_service import DocumentManagementService
 from proj3.services.role_access_service import RoleAccessService
@@ -21,6 +22,10 @@ def __database_context(upload_form=None):
     }
 
 
+def __log_context():
+    return {"usage_log": UsageLogService().summaries()}
+
+
 def __passage_phrase(row):
     passage_word = "passage" if row.passage_count == 1 else "passages"
     return f"{row.passage_count} {passage_word}"
@@ -35,7 +40,17 @@ def __render_page(request, template_name, allowed_roles, build_context=dict):
 @login_required
 def log_page(request):
     """Render the log page for Administrator-role accounts."""
-    return __render_page(request, "admin/log.html", RoleAccessService.ADMINISTRATOR_ROLES)
+    return __render_page(
+        request, "admin/log.html", RoleAccessService.ADMINISTRATOR_ROLES, __log_context
+    )
+
+
+@login_required
+def log_entries(request):
+    """Render the usage log entries so the log page can refresh them."""
+    return __render_page(
+        request, "admin/_usage_list.html", RoleAccessService.ADMINISTRATOR_ROLES, __log_context
+    )
 
 
 @login_required

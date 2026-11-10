@@ -7,14 +7,10 @@
     <h1>{{ profile.dashboard_title }}</h1>
     <p>Welcome, {{ request.user.username }}!</p>
     <p class="dashboard-role">Account type: <strong>{{ profile.get_role_display }}</strong></p>
-    <section class="dashboard-summary" aria-live="polite">
-        {% if profile.role == "user" %}
-        <p>Your workspace is ready for general use. Open Chat for relocation support.</p>
-        {% elif profile.role == "administrator" %}
-        <p>Your workspace is set up for administrator-oriented project navigation.</p>
-        {% elif profile.role == "developer" %}
-        <p>Your workspace is set up for developer-oriented project navigation.</p>
-        {% endif %}
-    </section>
+    <nav class="row dashboard-tabs" aria-label="Pages">
+        {% for tab in nav_tabs %}
+            {% include "_dashboard_tab_card.html" %}
+        {% endfor %}
+    </nav>
 </main>
 {% endblock %}

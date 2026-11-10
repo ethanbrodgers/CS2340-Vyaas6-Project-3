@@ -1,0 +1,8 @@
+<div class="col-6 col-md-4 col-lg-3 mb-3">
+    <a class="card dashboard-tab-card h-100 text-center" href="{% url tab.url_name %}">
+        <div class="card-body">
+            <i class="bi {{ tab.icon }} dashboard-tab-icon" aria-hidden="true"></i>
+            <span class="d-block mt-2">{{ tab.name }}</span>
+        </div>
+    </a>
+</div>

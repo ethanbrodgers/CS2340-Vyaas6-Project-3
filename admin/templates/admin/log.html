@@ -1,9 +1,14 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Log{% endblock %}
 
 {% block content %}
 <main class="container">
 	<h1>Usage Log</h1>
+	<div id="usage-log" data-url="{% url 'admin_tools:log_entries' %}" aria-live="polite">
+		{% include "admin/_usage_list.html" %}
+	</div>
 </main>
+<script src="{% static 'js/log.js' %}?v=20261109" defer></script>
 {% endblock %}

@@ -65,3 +65,36 @@ class AdminPageAccessTests(TestCase):
         )
         UserProfile.objects.create(user=user, role=role)
         return user
+
+class UsageLogTests(TestCase):
+    def setUp(self):
+        from chatbot.models import Chat, ChatMessage
+
+        self.admin = get_user_model().objects.create_user(username="log-admin", password="pw")
+        UserProfile.objects.create(user=self.admin, role=UserProfile.ADMINISTRATOR)
+        member = get_user_model().objects.create_user(username="alice", password="pw")
+        for chat in (Chat.objects.create(user=member), Chat.objects.create(session_key="guest")):
+            ChatMessage.objects.create(chat=chat, role="user", content="Help")
+            ChatMessage.objects.create(chat=chat, role="assistant", content="Ok", response_time_ms=812)
+        self.client.force_login(self.admin)
+
+    def test_log_groups_queries_by_user_and_guest(self):
+        response = self.client.get(reverse("admin_tools:log"))
+
+        self.assertContains(response, "<strong>alice</strong> sent 1 query.")
+        self.assertContains(response, "<strong>Guest</strong> sent 1 query.")
+        self.assertContains(response, "812 ms", count=2)
+
+    def test_log_entries_refresh_requires_administrator(self):
+        self.assertContains(self.client.get(reverse("admin_tools:log_entries")), "alice")
+        developer = get_user_model().objects.create_user(username="dev", password="pw")
+        UserProfile.objects.create(user=developer, role=UserProfile.DEVELOPER)
+        self.client.force_login(developer)
+
+        self.assertEqual(self.client.get(reverse("admin_tools:log_entries")).status_code, 403)
+
+    def test_dashboard_shows_tab_cards_for_role(self):
+        response = self.client.get(reverse("dashboard"))
+
+        self.assertContains(response, "dashboard-tab-card", count=5)
+        self.assertContains(response, "bi-speedometer2")
