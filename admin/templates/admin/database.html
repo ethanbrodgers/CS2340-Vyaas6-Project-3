@@ -1,9 +1,51 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Database{% endblock %}
 
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=20261109">
+{% endblock extra_head %}
+
 {% block content %}
-<main class="container">
-	<h1>Database</h1>
+<main class="container dev-page">
+	<header class="dev-page-header">
+		<h1>Database</h1>
+		<p class="dev-page-intro">Documents the chatbot can search when answering questions.</p>
+	</header>
+	{% include "_messages.html" %}
+	<section class="dev-section" aria-labelledby="documents-title">
+		<div class="dev-section-header">
+			<h2 id="documents-title" class="dev-section-title">Documents</h2>
+			<button
+				id="document-upload-open"
+				type="button"
+				class="btn btn-primary"
+				aria-haspopup="dialog"
+				aria-controls="document-upload-dialog"
+			>
+				<i class="bi bi-plus-lg" aria-hidden="true"></i>
+				<span>Add document</span>
+			</button>
+		</div>
+		{% include "admin/_document_table.html" %}
+	</section>
+	{% comment %}A rejected upload re-renders this page with a bound form, so the dialog reopens to show its errors.{% endcomment %}
+	<dialog
+		id="document-upload-dialog"
+		class="form-dialog"
+		aria-labelledby="upload-title"
+		{% if upload_form.is_bound %}data-open-on-load{% endif %}
+	>
+		<div class="form-dialog-header">
+			<h2 id="upload-title" class="form-dialog-title">Add a document</h2>
+			<button type="button" class="form-dialog-close" data-dialog-close aria-label="Close">
+				<i class="bi bi-x-lg" aria-hidden="true"></i>
+			</button>
+		</div>
+		{% include "admin/_document_upload_form.html" %}
+	</dialog>
+	{% include "_confirm_dialog.html" with dialog_title="Delete document" confirm_label="Delete" %}
 </main>
+<script src="{% static 'js/database.js' %}?v=20261109" defer></script>
 {% endblock %}
