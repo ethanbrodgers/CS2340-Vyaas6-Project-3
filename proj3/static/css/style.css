@@ -208,6 +208,29 @@
     border-top: 1px solid #d8dce0;
 }
 
+.document-page {
+    max-width: 48rem;
+    padding-top: 2rem;
+    padding-bottom: 3rem;
+}
+
+.document-title {
+    font-size: 1.75rem;
+    overflow-wrap: anywhere;
+}
+
+.document-type {
+    color: #555;
+}
+
+.document-text {
+    padding-top: 1rem;
+    border-top: 1px solid #d8dce0;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
 .chat-page {
     display: grid;
     width: 100%;

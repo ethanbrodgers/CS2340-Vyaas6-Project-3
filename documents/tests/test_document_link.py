@@ -18,9 +18,9 @@ class DocumentLinkTests(TestCase):
 
         self.assertEqual(response.status_code, 404)
 
-    def test_citable_document_uses_its_view_link(self):
-        # get_view_link() has no page to point to yet, so it raises for now.
+    def test_citable_text_document_redirects_to_its_text_page(self):
         document = save_text_document("FEMA guide", "Text")
 
-        with self.assertRaises(NotImplementedError):
-            self.client.get(reverse("documents:view", args=[document.pk]))
+        response = self.client.get(reverse("documents:view", args=[document.pk]))
+
+        self.assertRedirects(response, reverse("documents:text", args=[document.pk]))

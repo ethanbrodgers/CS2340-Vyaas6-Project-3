@@ -49,7 +49,7 @@ Each message (in `/api/chat/` and in `/api/conversations/<id>/`) has `role`, `co
 - `sources` lists the documents the assistant cited, as `{"number", "title", "url"}`. The number matches the `[n]` markers in `content`. `url` is `null` if the document has since been deleted.
 - `warning` is a message for the user when document search failed and the answer is not based on the reference documents, and `null` otherwise.
 
-`/documents/<id>/view/` redirects to the page for a cited document. It returns 404 for missing or non-citable documents.
+`/documents/<id>/view/` redirects to the page for a cited document. It returns 404 for missing or non-citable documents. Text documents redirect to `/documents/<id>/text/`, which shows the document's full text.
 
 ## Reference documents
 
