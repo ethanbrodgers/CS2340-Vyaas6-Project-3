@@ -106,6 +106,16 @@ document.addEventListener("DOMContentLoaded", () => {
         );
     });
 
+    input.addEventListener("keydown", (event) => {
+        if (!isSendShortcut(event)) {
+            return;
+        }
+        event.preventDefault();
+        if (!submit.disabled) {
+            form.requestSubmit(submit);
+        }
+    });
+
     form.addEventListener("submit", async (event) => {
         event.preventDefault();
         const message = input.value.trim();
@@ -185,6 +195,11 @@ async function loadConversations(form, list, status, activeConversationId) {
             : "Conversations could not be loaded.";
         return [];
     }
+}
+
+// Enter sends; Shift+Enter inserts a newline; IME composition is left alone.
+function isSendShortcut(event) {
+    return event.key === "Enter" && !event.shiftKey && !event.isComposing;
 }
 
 function renderConversations(list, conversations, activeConversationId) {
