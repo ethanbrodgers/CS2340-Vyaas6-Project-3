@@ -1,4 +1,4 @@
-# Defines the errors the chatbot raises for bad requests and missing conversations.
+# Defines the errors the chatbot raises for requests, conversations, and memory.
 
 
 class ChatValidationError(Exception):
@@ -11,3 +11,7 @@ class ChatValidationError(Exception):
 
 class ChatNotFoundError(Exception):
     """Raised when a conversation is missing or belongs to another owner."""
+
+
+class ChatMemoryError(Exception):
+    """Raised when a memory response cannot be saved."""
