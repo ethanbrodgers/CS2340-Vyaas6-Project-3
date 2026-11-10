@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.urls import reverse
 
 
 class Document(models.Model):
@@ -90,8 +91,8 @@ class TextDocument(Document):
         return "Text"
 
     def get_view_link(self):
-        """Raise until a page exists for this document."""
-        raise NotImplementedError
+        """Return the address of the page that shows this document's text."""
+        return reverse("documents:text", args=[self.pk])
 
 
 class MemoryDocument(Document):
