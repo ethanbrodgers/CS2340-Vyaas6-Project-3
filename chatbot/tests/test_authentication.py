@@ -180,7 +180,7 @@ class AuthenticationFlowTests(TestCase):
         self.assertContains(response, "<title>Admin Dashboard</title>")
         self.assertContains(response, "<h1>Admin Dashboard</h1>")
         self.assertContains(response, "Account type: <strong>Administrator</strong>")
-        self.assertContains(response, "administrator-oriented project navigation")
+        self.assertContains(response, 'href="/admin-tools/log/"', count=2)
 
     def test_developer_dashboard_has_developer_title(self):
         user = get_user_model().objects.create_user(

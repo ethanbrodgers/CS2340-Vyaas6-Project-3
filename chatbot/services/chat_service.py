@@ -19,6 +19,8 @@ from chatbot.services.source_set import SourceSet
 from chatbot.services.vector_db_retriever import VectorDBRetriever
 from proj3.interfaces.ai_model_interface import AIModelError, AIModelInterface
 from proj3.services.claude_ai_model import ClaudeAIModel
+from todo.services.todo_extractor import TodoExtractor
+from todo.services.todo_service import TodoService
 
 logger = logging.getLogger(__name__)
 
@@ -35,10 +37,12 @@ class ChatService:
         ai_model: AIModelInterface | None = None,
         retriever: DocumentRetrieverInterface | None = None,
         prompt_builder: ChatPromptBuilder | None = None,
+        todo_service: TodoService | None = None,
     ):
         self.__ai_model = ai_model or ClaudeAIModel()
         self.__retriever = retriever or VectorDBRetriever()
         self.__prompt_builder = prompt_builder or ChatPromptBuilder()
+        self.__todo_service = todo_service or TodoService(TodoExtractor(self.__ai_model))
 
     def send_message(self, message, conversation_id=None, user=None, session_key=""):
         """Save a user turn and return the assistant's saved, cited reply."""
@@ -55,7 +59,7 @@ class ChatService:
         )
         self.__save_exchange(chat, clean_message, reply, cited_sources)
         memory_text = CitationExtractor.strip_markers(reply.content)
-        self.__schedule_memory_extraction(user, clean_message, memory_text)
+        self.__schedule_turn_processing(user, clean_message, memory_text)
         return reply
 
     def list_conversations(self, user):
@@ -136,25 +140,39 @@ class ChatService:
             raise AIModelError("The language model returned an empty response.")
         return content, cited_sources
 
-    def __schedule_memory_extraction(self, user, user_message, assistant_message):
+    def __schedule_turn_processing(self, user, user_message, assistant_message):
         if not getattr(user, "is_authenticated", False):
             return
         thread = threading.Thread(
-            target=self.__extract_memory_in_background,
+            target=self.__process_turn_in_background,
             args=(user.pk, user_message, assistant_message),
             daemon=True,
         )
         thread.start()
 
-    def __extract_memory_in_background(self, user_id, user_message, assistant_message):
+    def __process_turn_in_background(self, user_id, user_message, assistant_message):
         close_old_connections()
         try:
             user = get_user_model().objects.get(pk=user_id)
-            ChatMemory.extract_memory(user, user_message, assistant_message)
+            self.__run_logged(
+                "chat memory", user_id, ChatMemory.extract_memory,
+                user, user_message, assistant_message,
+            )
+            self.__run_logged(
+                "todo lists", user_id, self.__todo_service.save_from_reply,
+                user, assistant_message,
+            )
         except Exception:
-            logger.exception("Could not save chat memory for user %s.", user_id)
+            logger.exception("Could not process the chat turn for user %s.", user_id)
         finally:
             close_old_connections()
+
+    @staticmethod
+    def __run_logged(task_name, user_id, task, *args):
+        try:
+            task(*args)
+        except Exception:
+            logger.exception("Could not save %s for user %s.", task_name, user_id)
 
     def __messages_for_model(self, chat, message):
         history = chat.get_history(limit=self.__MAX_HISTORY_MESSAGES) if chat.pk else []

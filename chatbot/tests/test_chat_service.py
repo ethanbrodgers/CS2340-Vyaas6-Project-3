@@ -189,7 +189,7 @@ class ChatServiceTests(TestCase):
         user = self.__user("owner")
 
         with self.assertLogs("chatbot.services.chat_service", level="ERROR") as logs:
-            ChatService(FakeAIModel())._ChatService__extract_memory_in_background(
+            ChatService(FakeAIModel())._ChatService__process_turn_in_background(
                 user.pk,
                 "Hello",
                 "Reply",

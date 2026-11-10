@@ -127,13 +127,15 @@ document.addEventListener("DOMContentLoaded", () => {
         const requestVersion = viewVersion;
         const requestConversationId = conversationId;
         appendMessage("user", message, messages);
+        const thinking = showThinkingIndicator(messages);
         input.value = "";
         submit.disabled = true;
-        status.textContent = "Sending...";
+        status.textContent = "";
         status.classList.remove("chat-status-error");
 
         try {
             const result = await sendMessage(form, message, requestConversationId);
+            thinking.remove();
             if (requestVersion === viewVersion) {
                 conversationId = result.conversation_id;
                 appendMessage(
@@ -159,6 +161,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 status.classList.add("chat-status-error");
             }
         } finally {
+            thinking.remove();
             submit.disabled = false;
             if (requestVersion === viewVersion) {
                 input.focus();
@@ -427,6 +430,31 @@ function appendMessage(role, content, container, sources = [], warning = null) {
     }
     container.append(message);
     container.scrollTop = container.scrollHeight;
+}
+
+// Adds an animated placeholder bubble while the assistant prepares a reply.
+function showThinkingIndicator(container) {
+    const bubble = document.createElement("article");
+    bubble.className = "chat-message chat-message-assistant chat-thinking";
+    const label = document.createElement("p");
+    label.className = "chat-message-label";
+    label.textContent = "Assistant";
+    const sparkles = document.createElement("p");
+    sparkles.className = "chat-thinking-sparkles";
+    for (let index = 0; index < 3; index += 1) {
+        const icon = document.createElement("i");
+        icon.className = "bi bi-stars";
+        icon.setAttribute("aria-hidden", "true");
+        sparkles.append(icon);
+    }
+    const text = document.createElement("span");
+    text.className = "chat-thinking-text";
+    text.textContent = "Thinking";
+    sparkles.append(text);
+    bubble.append(label, sparkles);
+    container.append(bubble);
+    container.scrollTop = container.scrollHeight;
+    return bubble;
 }
 
 function createWarning(warning) {

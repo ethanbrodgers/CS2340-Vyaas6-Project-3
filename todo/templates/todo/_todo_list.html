@@ -1,0 +1,33 @@
+<section class="todo-list mb-4" aria-labelledby="todo-list-{{ todo_list.pk }}">
+	<div class="d-flex align-items-center justify-content-between">
+		<h2 id="todo-list-{{ todo_list.pk }}" class="h5 mb-0">{{ todo_list.title }}</h2>
+		<form method="post" action="{% url 'todo:delete_list' todo_list.pk %}" class="todo-delete-form"
+			data-confirm-message="Delete the list &quot;{{ todo_list.title }}&quot; and all of its tasks?">
+			{% csrf_token %}
+			<button type="submit" class="btn btn-link text-danger" aria-label="Delete {{ todo_list.title }}">
+				<i class="bi bi-trash" aria-hidden="true"></i>
+			</button>
+		</form>
+	</div>
+	<table class="table table-sm mt-2">
+		<thead>
+			<tr>
+				<th scope="col" class="todo-check-column">Done</th>
+				<th scope="col">Task</th>
+				<th scope="col">Priority</th>
+			</tr>
+		</thead>
+		<tbody>
+			{% for item in todo_list.items.all %}
+			<tr class="todo-item{% if item.complete %} todo-item-complete{% endif %}">
+				<td>
+					<input type="checkbox" class="todo-toggle" id="todo-item-{{ item.pk }}"
+						data-url="{% url 'todo:toggle_item' item.pk %}"{% if item.complete %} checked{% endif %}>
+				</td>
+				<td><label for="todo-item-{{ item.pk }}" class="todo-item-name mb-0">{{ item.name }}</label></td>
+				<td class="todo-priority-{{ item.priority }}">{{ item.get_priority_display }}</td>
+			</tr>
+			{% endfor %}
+		</tbody>
+	</table>
+</section>

@@ -1,9 +1,23 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Todo{% endblock %}
 
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=20261109">
+{% endblock extra_head %}
+
 {% block content %}
-<main class="container">
+<main class="container todo-page">
 	<h1>Todo</h1>
+	{% include "_messages.html" %}
+	{% csrf_token %}
+	{% for todo_list in todo_lists %}
+		{% include "todo/_todo_list.html" %}
+	{% empty %}
+		<p class="text-muted">No todo lists yet. When a chat reply lists steps for you to take, they will appear here.</p>
+	{% endfor %}
+	{% include "_confirm_dialog.html" with dialog_title="Delete todo list" confirm_label="Delete" %}
 </main>
+<script src="{% static 'todo/todo.js' %}?v=20261109" defer></script>
 {% endblock %}
