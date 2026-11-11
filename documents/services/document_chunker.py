@@ -1,4 +1,4 @@
-import re
+from documents.services.text_normalizer import TextNormalizer
 
 
 class DocumentChunk:
@@ -24,15 +24,9 @@ class DocumentChunker:
     def __words_by_paragraph(self, text):
         return [paragraph.split() for paragraph in self.__paragraphs(text)]
 
-    def __paragraphs(self, text):
-        normalized = text.replace("\r\n", "\n").strip()
-        if not normalized:
-            return []
-        return [
-            part.strip()
-            for part in re.split(r"\n\s*\n", normalized)
-            if part.strip()
-        ]
+    @staticmethod
+    def __paragraphs(text):
+        return TextNormalizer().paragraphs(text)
 
     def __windows(self, paragraphs):
         windows = []

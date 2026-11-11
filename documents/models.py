@@ -2,6 +2,8 @@ from django.conf import settings
 from django.db import models
 from django.urls import reverse
 
+from documents.services.text_normalizer import TextNormalizer
+
 
 class Document(models.Model):
     """A body of text that can be split into retrievable fragments."""
@@ -95,6 +97,11 @@ class TextDocument(Document):
     def get_view_link(self):
         """Return the address of the page that shows this document's text."""
         return reverse("documents:text", args=[self.pk])
+
+    def save(self, *args, **kwargs):
+        """Clean up stray whitespace in the text before saving."""
+        self.text = TextNormalizer().normalize(self.text)
+        super().save(*args, **kwargs)
 
 
 class MemoryDocument(Document):
