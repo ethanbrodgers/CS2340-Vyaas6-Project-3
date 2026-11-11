@@ -236,6 +236,13 @@ class DocumentUploadTests(RoleLoginTestCase):
         document = TextDocument.objects.get()
         self.assertEqual(document.text, "Find a shelter near you.")
 
+    def test_saved_text_has_normalized_whitespace(self):
+        self.__upload(
+            self.__file("guide.txt", b"\r\n  Find a shelter.  \r\n\r\n \r\n\r\nCall 211.\r\n\r\n"),
+        )
+
+        self.assertEqual(TextDocument.objects.get().text, "Find a shelter.\n\nCall 211.")
+
     def test_pasted_text_without_title_shows_explicit_error(self):
         response = self.__upload(None, pasted_text="Find a shelter near you.")
 

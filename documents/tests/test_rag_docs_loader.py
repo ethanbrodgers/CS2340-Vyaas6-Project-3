@@ -43,6 +43,15 @@ class RagDocsLoaderTests(TestCase):
         self.assertEqual(document.pk, first.pk)
         self.assertEqual(document.fragments.get().content, "New text.")
 
+    def test_loaded_text_has_normalized_whitespace(self):
+        (self.folder / "fema" / "appeals.txt").write_text(
+            "\n\n  How to appeal.  \n \n\n\nCall FEMA.\n\n", encoding="utf-8"
+        )
+
+        self.loader.load(self.folder)
+
+        self.assertEqual(TextDocument.objects.get().text, "How to appeal.\n\nCall FEMA.")
+
     def test_empty_file_names_the_file_and_saves_nothing(self):
         (self.folder / "fema" / "blank.txt").write_text("", encoding="utf-8")
 
