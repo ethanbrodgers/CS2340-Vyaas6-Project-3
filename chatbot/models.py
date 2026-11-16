@@ -1,4 +1,4 @@
-# Defines the conversation and message models for the chatbot.
+# Defines the conversation, message, and anonymized query diagnostic models.
 from django.conf import settings
 from django.db import models
 from django.urls import reverse
@@ -119,3 +119,18 @@ class Citation(models.Model):
         if self.document_id is None:
             return None
         return reverse("documents:view", args=[self.document_id])
+
+
+class QueryDiagnostic(models.Model):
+    """Anonymized timing and outcome for one chat attempt."""
+
+    class Outcome(models.TextChoices):
+        SUCCEEDED = "succeeded", "Succeeded"
+        RETRIEVAL_UNAVAILABLE = "retrieval_unavailable", "Retrieval unavailable"
+        MODEL_FAILED = "model_failed", "Model failed"
+
+    started_at = models.DateTimeField(db_index=True)
+    retrieval_ms = models.PositiveIntegerField()
+    generation_ms = models.PositiveIntegerField()
+    total_ms = models.PositiveIntegerField(null=True, blank=True)
+    outcome = models.CharField(max_length=32, choices=Outcome.choices)
