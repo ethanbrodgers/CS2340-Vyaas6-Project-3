@@ -106,6 +106,11 @@ class TextDocument(Document):
         """Return the address of the page that shows this document's text."""
         return reverse("documents:text", args=[self.pk])
 
+    @classmethod
+    def plain_documents(cls):
+        """Return the text documents that are not PDFs or web pages."""
+        return TextDocument.objects.filter(pdfdocument__isnull=True, webdocument__isnull=True)
+
     def save(self, *args, **kwargs):
         """Clean up stray whitespace in the text before saving."""
         self.text = TextNormalizer().normalize(self.text)

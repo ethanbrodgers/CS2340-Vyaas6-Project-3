@@ -1,9 +1,14 @@
+import tempfile
+from pathlib import Path
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
 from documents.models import Document, Fragment, PdfDocument, TextDocument, WebDocument
 from documents.services.document_management_service import DocumentManagementService
+from documents.services.rag_docs_loader import RagDocsLoader
+from documents.tests.support import ConstantEmbedder
 
 URL = "https://www.fema.gov/assistance"
 
@@ -77,6 +82,42 @@ class PdfAndWebDocumentModelTests(TestCase):
         for url, expected in cases.items():
             with self.subTest(url=url):
                 self.assertEqual(WebDocument.normalize_url(url), expected)
+
+
+class LoadRagdocsAlongsidePdfAndWebTests(TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+        (self.folder / "guide.txt").write_text("Text version.", encoding="utf-8")
+
+    def test_loader_leaves_pdf_with_same_title_unchanged(self):
+        pdf = save_pdf_document(title="guide", text="PDF version.")
+
+        RagDocsLoader(embedder=ConstantEmbedder()).load(self.folder)
+
+        pdf.refresh_from_db()
+        self.assertEqual(pdf.text, "PDF version.")
+        self.assertEqual(TextDocument.plain_documents().get(title="guide").text, "Text version.")
+
+    def test_loader_updates_text_document_when_pdf_shares_its_title(self):
+        RagDocsLoader(embedder=ConstantEmbedder()).load(self.folder)
+        save_pdf_document(title="guide", text="PDF version.")
+        (self.folder / "guide.txt").write_text("Updated text.", encoding="utf-8")
+
+        RagDocsLoader(embedder=ConstantEmbedder()).load(self.folder)
+
+        self.assertEqual(TextDocument.plain_documents().get(title="guide").text, "Updated text.")
+        self.assertEqual(PdfDocument.objects.get().text, "PDF version.")
+
+    def test_plain_documents_leaves_out_pdfs_and_web_pages(self):
+        save_pdf_document(title="A PDF")
+        save_web_document(title="B Page")
+        TextDocument.objects.create(title="C Text", text="Text.")
+
+        titles = list(TextDocument.plain_documents().values_list("title", flat=True))
+
+        self.assertEqual(titles, ["C Text"])
 
 
 class SourceLineOnTextPageTests(TestCase):
