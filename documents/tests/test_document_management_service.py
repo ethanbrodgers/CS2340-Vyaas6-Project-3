@@ -128,7 +128,7 @@ class DocumentManagementListTests(TestCase):
     def test_failed_indexing_saves_nothing_and_explains_why(self):
         service = DocumentManagementService(embedder=FailingEmbedder())
 
-        with self.assertLogs("documents.services.document_management_service", "ERROR"):
+        with self.assertLogs("documents.services.document_ingestor", "ERROR"):
             with self.assertRaisesMessage(
                 DocumentIngestionError,
                 "'Shelter Guide' could not be prepared for search: "

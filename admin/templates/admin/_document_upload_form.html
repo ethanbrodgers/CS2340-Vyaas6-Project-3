@@ -5,6 +5,7 @@
 	action="{% url 'admin_tools:document_upload' %}"
 	enctype="multipart/form-data"
 	novalidate
+	data-busy-label="Adding..."
 >
 	{% csrf_token %}
 	{% if upload_form.errors %}

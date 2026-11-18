@@ -13,6 +13,8 @@ urlpatterns = [
     path("performance/target/", views.performance_target, name="performance_target"),
     path("database/", views.database_page, name="database"),
     path("database/upload/", views.document_upload, name="document_upload"),
+    path("database/upload-pdf/", views.document_upload_pdf, name="document_upload_pdf"),
+    path("database/add-weblink/", views.document_add_weblink, name="document_add_weblink"),
     path(
         "database/<int:document_id>/reindex/",
         views.document_reindex,

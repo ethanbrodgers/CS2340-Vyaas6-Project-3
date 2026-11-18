@@ -183,7 +183,7 @@ class DocumentUploadTests(RoleLoginTestCase):
 
         self.assertContains(response, 'id="document-upload-open"')
         self.assertContains(response, 'aria-controls="document-upload-dialog"')
-        self.assertContains(response, '<dialog\n\t\tid="document-upload-dialog"')
+        self.assertContains(response, '<dialog\n\tid="document-upload-dialog"')
         self.assertNotContains(response, "data-open-on-load")
 
     def test_rejected_upload_reopens_dialog(self):
@@ -299,7 +299,7 @@ class DocumentUploadTests(RoleLoginTestCase):
         self.assertContains(response, 'value="My Title"', status_code=400)
 
     def test_indexing_failure_shows_explicit_error_and_saves_nothing(self):
-        with self.assertLogs("documents.services.document_management_service", "ERROR"):
+        with self.assertLogs("documents.services.document_ingestor", "ERROR"):
             response = self.__upload(
                 self.__file("guide.txt", b"Text."),
                 title="Shelter Guide",

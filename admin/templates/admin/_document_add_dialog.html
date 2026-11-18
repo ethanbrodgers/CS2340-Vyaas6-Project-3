@@ -1,0 +1,24 @@
+{% comment %}A rejected submission re-renders the page with a bound form, so the dialog reopens on that form to show its errors.{% endcomment %}
+<dialog
+	id="document-upload-dialog"
+	class="form-dialog"
+	aria-labelledby="upload-title"
+	{% if upload_form.is_bound or pdf_form.is_bound or web_form.is_bound %}data-open-on-load{% endif %}
+>
+	<div class="form-dialog-header">
+		<h2 id="upload-title" class="form-dialog-title">Add a document</h2>
+		<button type="button" class="form-dialog-close" data-dialog-close aria-label="Close">
+			<i class="bi bi-x-lg" aria-hidden="true"></i>
+		</button>
+	</div>
+	{% include "admin/_document_source_choice.html" %}
+	<div id="document-source-text" data-source-panel="text" {% if active_source != "text" %}hidden{% endif %}>
+		{% include "admin/_document_upload_form.html" %}
+	</div>
+	<div id="document-source-pdf" data-source-panel="pdf" {% if active_source != "pdf" %}hidden{% endif %}>
+		{% include "admin/_document_pdf_form.html" %}
+	</div>
+	<div id="document-source-web" data-source-panel="web" {% if active_source != "web" %}hidden{% endif %}>
+		{% include "admin/_document_weblink_form.html" %}
+	</div>
+</dialog>

@@ -1,10 +1,10 @@
 import logging
 
-from django.db import transaction
 from django.db.models import Count
 
 from documents.errors import DocumentIngestionError, DocumentNotFoundError
 from documents.models import Document, TextDocument
+from documents.services.document_ingestor import DocumentIngestor
 from documents.services.document_row import DocumentRow
 from documents.services.vector_db import VectorDB
 
@@ -27,17 +27,12 @@ class DocumentManagementService:
 
     def add_text_document(self, title, text):
         """Save a text document and prepare it for search, saving nothing if either step fails."""
-        try:
-            with transaction.atomic():
-                document = TextDocument.objects.create(title=title, text=text)
-                VectorDB.ingest_document(document, embedder=self.__embedder)
-        except (ValueError, RuntimeError) as error:
-            logger.error("Could not ingest document '%s': %s", title, error)
-            raise DocumentIngestionError(
-                f"'{title}' could not be prepared for search: {self.__reason(error)}. "
-                "Nothing was saved."
-            ) from error
-        return self.__to_row(self.__with_passage_total(document.pk))
+        document = DocumentIngestor(self.__embedder).create(TextDocument, title=title, text=text)
+        return self.row_for(document.pk)
+
+    def row_for(self, document_id):
+        """Return the table row for one reference document."""
+        return self.__to_row(self.__with_passage_total(document_id))
 
     def reindex_document(self, document_id):
         """Rebuild a document's passages from its saved text, keeping the old ones on failure."""
@@ -47,10 +42,10 @@ class DocumentManagementService:
         except (ValueError, RuntimeError) as error:
             logger.error("Could not re-index document %s: %s", document_id, error)
             raise DocumentIngestionError(
-                f"'{document.title}' could not be re-indexed: {self.__reason(error)}. "
-                "Its existing passages were not changed."
+                f"'{document.title}' could not be re-indexed: "
+                f"{DocumentIngestionError.reason(error)}. Its existing passages were not changed."
             ) from error
-        return self.__to_row(self.__with_passage_total(document.pk))
+        return self.row_for(document.pk)
 
     def delete_document(self, document_id):
         """Delete a document and its passages, returning the deleted document's title."""
@@ -75,10 +70,6 @@ class DocumentManagementService:
         return self.__reference_documents().annotate(passage_total=Count("fragments")).get(
             pk=document_id
         )
-
-    @staticmethod
-    def __reason(error):
-        return str(error).strip().rstrip(".") or "an unknown error occurred"
 
     def __to_row(self, document):
         return DocumentRow(

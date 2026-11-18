@@ -1,0 +1,32 @@
+<form
+	id="document-weblink-form"
+	method="post"
+	action="{% url 'admin_tools:document_add_weblink' %}"
+	novalidate
+	data-busy-label="Fetching page..."
+>
+	{% csrf_token %}
+	{% if web_form.errors %}
+	<p class="alert alert-danger" role="alert">The web page was not added. Fix the problem below and try again.</p>
+	{% endif %}
+	{% include "_field_errors.html" with errors=web_form.non_field_errors %}
+	<div class="form-group">
+		{{ web_form.url.label_tag }}
+		{{ web_form.url }}
+		<small class="form-text text-muted">{{ web_form.url.help_text }}</small>
+		{% include "_field_errors.html" with errors=web_form.url.errors %}
+	</div>
+	<div class="form-group">
+		{{ web_form.title.label_tag }}
+		{{ web_form.title }}
+		<small class="form-text text-muted">{{ web_form.title.help_text }}</small>
+		{% include "_field_errors.html" with errors=web_form.title.errors %}
+	</div>
+	<div class="form-dialog-actions">
+		<button type="button" class="btn btn-outline-secondary" data-dialog-close>Cancel</button>
+		<button type="submit" class="btn btn-primary">
+			<i class="bi bi-link-45deg" aria-hidden="true"></i>
+			<span>Add web page</span>
+		</button>
+	</div>
+</form>

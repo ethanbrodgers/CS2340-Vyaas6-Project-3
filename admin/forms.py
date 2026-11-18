@@ -1,7 +1,28 @@
 from decimal import Decimal
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from django import forms
+
+from admin.services.upload_file_rules import UploadFileRules
+
+
+class DocumentTitleField:
+    """Builds the optional Title field shared by the add-document forms."""
+
+    MAX_LENGTH = 255
+
+    @classmethod
+    def create(cls, help_text):
+        """Return an optional title field with the shared length limit and message."""
+        return forms.CharField(
+            label="Title",
+            required=False,
+            max_length=cls.MAX_LENGTH,
+            help_text=help_text,
+            error_messages={"max_length": "Title must be 255 characters or fewer."},
+            widget=forms.TextInput(attrs={"class": "form-control"}),
+        )
 
 
 class DocumentUploadForm(forms.Form):
@@ -10,7 +31,8 @@ class DocumentUploadForm(forms.Form):
     ALLOWED_EXTENSIONS = (".txt", ".md")
     MAX_FILE_BYTES = 2 * 1024 * 1024
     MAX_PASTED_CHARACTERS = 500_000
-    MAX_TITLE_LENGTH = 255
+    MAX_TITLE_LENGTH = DocumentTitleField.MAX_LENGTH
+    FILE_RULES = UploadFileRules(ALLOWED_EXTENSIONS, MAX_FILE_BYTES, ".txt or .md")
 
     file = forms.FileField(
         label="File",
@@ -25,21 +47,15 @@ class DocumentUploadForm(forms.Form):
         strip=False,
         widget=forms.Textarea(attrs={"class": "form-control", "rows": 6}),
     )
-    title = forms.CharField(
-        label="Title",
-        required=False,
-        max_length=MAX_TITLE_LENGTH,
-        help_text="Required for pasted text. For a file, leave blank to use the file name.",
-        error_messages={"max_length": "Title must be 255 characters or fewer."},
-        widget=forms.TextInput(attrs={"class": "form-control"}),
+    title = DocumentTitleField.create(
+        "Required for pasted text. For a file, leave blank to use the file name."
     )
 
     def clean_file(self):
         """Reject files that are the wrong type, too large, unreadable, or empty."""
         upload = self.cleaned_data.get("file")
         if upload:
-            self.__check_extension(upload)
-            self.__check_size(upload)
+            self.FILE_RULES.check(upload)
             self.cleaned_data["file_text"] = self.__read_text(upload)
         return upload
 
@@ -88,19 +104,6 @@ class DocumentUploadForm(forms.Form):
             return self.cleaned_data["title"]
         return Path(upload.name).stem[: self.MAX_TITLE_LENGTH]
 
-    def __check_extension(self, upload):
-        if Path(upload.name).suffix.lower() not in self.ALLOWED_EXTENSIONS:
-            raise forms.ValidationError(
-                f"'{upload.name}' is not supported. Upload a .txt or .md file."
-            )
-
-    def __check_size(self, upload):
-        if upload.size > self.MAX_FILE_BYTES:
-            size_in_mb = upload.size / (1024 * 1024)
-            raise forms.ValidationError(
-                f"'{upload.name}' is {size_in_mb:.1f} MB. The limit is 2 MB."
-            )
-
     @staticmethod
     def __read_text(upload):
         try:
@@ -112,6 +115,95 @@ class DocumentUploadForm(forms.Form):
         if not text.strip():
             raise forms.ValidationError("The document has no text to add.")
         return text
+
+
+class PdfUploadForm(forms.Form):
+    """Validate an uploaded PDF and return its name, contents, and optional title."""
+
+    prefix = "pdf"
+    FILE_RULES = UploadFileRules((".pdf",), 10 * 1024 * 1024, ".pdf")
+    # The PDF format requires this marker near the start of the file.
+    __PDF_MARKER = b"%PDF-"
+    __MARKER_SEARCH_BYTES = 1024
+
+    file = forms.FileField(
+        label="PDF file",
+        help_text="PDF (.pdf) files only, up to 10 MB. Scanned PDFs without a text layer cannot be read.",
+        error_messages={
+            "required": "Choose a PDF file to upload.",
+            "empty": "The PDF file is empty.",
+        },
+        widget=forms.FileInput(
+            attrs={"class": "form-control-file", "accept": ".pdf,application/pdf"}
+        ),
+    )
+    title = DocumentTitleField.create("Leave blank to use the file name.")
+
+    def clean_file(self):
+        """Reject files that are not PDFs or are too large, and keep the contents of valid ones."""
+        upload = self.cleaned_data["file"]
+        self.FILE_RULES.check(upload)
+        data = upload.read()
+        if self.__PDF_MARKER not in data[: self.__MARKER_SEARCH_BYTES]:
+            raise forms.ValidationError(
+                f"'{upload.name}' is not a valid PDF file. Check that it opens in a PDF viewer."
+            )
+        self.cleaned_data["file_bytes"] = data
+        return upload
+
+    def pdf_values(self):
+        """Return the file name, contents, and typed title for the validated PDF."""
+        return {
+            "filename": self.cleaned_data["file"].name,
+            "data": self.cleaned_data["file_bytes"],
+            "title": self.cleaned_data["title"],
+        }
+
+
+class WebLinkForm(forms.Form):
+    """Validate a web page address and optional title."""
+
+    prefix = "web"
+    ALLOWED_SCHEMES = ("http", "https")
+    MAX_URL_LENGTH = 2048
+
+    url = forms.URLField(
+        label="Web address",
+        max_length=MAX_URL_LENGTH,
+        assume_scheme="https",
+        help_text="A public web page, starting with http:// or https://.",
+        error_messages={
+            "required": "Enter a web address.",
+            "invalid": "Enter a full web address, such as https://www.fema.gov/assistance.",
+            "max_length": "The web address must be 2,048 characters or fewer.",
+        },
+        widget=forms.URLInput(
+            attrs={"class": "form-control", "placeholder": "https://", "inputmode": "url"}
+        ),
+    )
+    title = DocumentTitleField.create("Leave blank to use the page's own title.")
+
+    def clean_url(self):
+        """Allow only http and https addresses without a user name or password."""
+        url = self.cleaned_data["url"]
+        parts = urlsplit(url)
+        if parts.scheme.lower() not in self.ALLOWED_SCHEMES:
+            raise forms.ValidationError("Only http:// and https:// addresses can be added.")
+        if parts.username or parts.password:
+            raise forms.ValidationError("Remove the user name and password from the address.")
+        self.__check_port(parts)
+        return url
+
+    @staticmethod
+    def __check_port(parts):
+        try:
+            parts.port
+        except ValueError as error:
+            raise forms.ValidationError("The address has an invalid port number.") from error
+
+    def link_values(self):
+        """Return the address and typed title for the validated web page."""
+        return {"url": self.cleaned_data["url"], "title": self.cleaned_data["title"]}
 
 
 class ResponseTargetForm(forms.Form):

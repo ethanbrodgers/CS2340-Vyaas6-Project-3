@@ -1,3 +1,5 @@
+from urllib.parse import urlsplit, urlunsplit
+
 from django.conf import settings
 from django.db import models
 from django.urls import reverse
@@ -43,11 +45,11 @@ class Document(models.Model):
 
     @classmethod
     def get_viewable(cls, document_id, user):
-        """Return the document if it has a page the user may see, else raise DoesNotExist."""
+        """Return the document as its specific type if the user may see its page, else raise DoesNotExist."""
         document = cls.objects.get(pk=document_id)
         if document.is_memory() or not document.available_to(user):
             raise cls.DoesNotExist
-        return document
+        return document.__specific()
 
     @classmethod
     def delete_all(cls):
@@ -108,6 +110,45 @@ class TextDocument(Document):
         """Clean up stray whitespace in the text before saving."""
         self.text = TextNormalizer().normalize(self.text)
         super().save(*args, **kwargs)
+
+
+class PdfDocument(TextDocument):
+    """A text document whose text was taken from an uploaded PDF file."""
+
+    original_filename = models.CharField(max_length=255)
+    # SHA-256 of the uploaded file, so the same PDF cannot be added twice.
+    content_hash = models.CharField(max_length=64, unique=True)
+
+    def doc_type_label(self):
+        """Return the label shown for a PDF document."""
+        return "PDF"
+
+
+class WebDocument(TextDocument):
+    """A text document whose text was taken from a public web page."""
+
+    MAX_URL_LENGTH = 2048
+
+    source_url = models.URLField(max_length=MAX_URL_LENGTH, unique=True)
+
+    def doc_type_label(self):
+        """Return the label shown for a web page document."""
+        return "Web page"
+
+    @staticmethod
+    def normalize_url(url):
+        """Return the address in the form used to spot the same page added twice."""
+        parts = urlsplit(url.strip())
+        host = (parts.hostname or "").lower()
+        if ":" in host:
+            host = f"[{host}]"
+        if parts.port is not None and parts.port != WebDocument.__default_port(parts.scheme):
+            host = f"{host}:{parts.port}"
+        return urlunsplit((parts.scheme.lower(), host, parts.path or "/", parts.query, ""))
+
+    @staticmethod
+    def __default_port(scheme):
+        return {"http": 80, "https": 443}.get(scheme.lower())
 
 
 class MemoryDocument(Document):
