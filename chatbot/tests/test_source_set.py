@@ -14,8 +14,8 @@ class SourceSetTests(SimpleTestCase):
         self.assertEqual([source.document.pk for source in sources], [7, 3])
         self.assertEqual(sources[0].passages, ["a", "c"])
 
-    def test_non_citable_passages_are_background_only(self):
-        source_set = SourceSet([fragment(1, "hidden", citable=False), fragment(2, "shown")])
+    def test_memory_passages_are_background_only(self):
+        source_set = SourceSet([fragment(1, "hidden", memory=True), fragment(2, "shown")])
 
         self.assertEqual(source_set.background, ["hidden"])
         self.assertEqual(source_set.get(1).document.pk, 2)

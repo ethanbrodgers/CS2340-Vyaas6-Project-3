@@ -5,7 +5,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from admin.forms import DocumentUploadForm, ResponseTargetForm
+from admin.forms import DocumentUploadForm, PdfUploadForm, ResponseTargetForm, WebLinkForm
 from admin.models import ResponseTimeTarget
 from admin.services.display_format import DisplayFormat
 from admin.services.responsiveness_report_service import ResponsivenessReportService
@@ -14,6 +14,8 @@ from admin.services.usage_log_csv_exporter import UsageLogCsvExporter
 from admin.services.usage_log_service import UsageLogService
 from documents.errors import DocumentIngestionError, DocumentNotFoundError
 from documents.services.document_management_service import DocumentManagementService
+from documents.services.pdf_ingestion_service import PdfIngestionService
+from documents.services.web_ingestion_service import WebIngestionService
 from proj3.services.role_access_service import RoleAccessService
 
 
@@ -21,11 +23,26 @@ def __is_allowed(request, allowed_roles):
     return RoleAccessService().has_any_role(request.user, allowed_roles)
 
 
-def __database_context(upload_form=None):
-    return {
+# Which context name and dialog choice each add-document form belongs to.
+__FORM_SOURCES = {
+    DocumentUploadForm: ("upload_form", "text"),
+    PdfUploadForm: ("pdf_form", "pdf"),
+    WebLinkForm: ("web_form", "web"),
+}
+
+
+def __database_context(rejected_form=None):
+    context = {
         "documents": DocumentManagementService().list_documents(),
-        "upload_form": upload_form or DocumentUploadForm(),
+        "upload_form": DocumentUploadForm(),
+        "pdf_form": PdfUploadForm(),
+        "web_form": WebLinkForm(),
+        "active_source": "text",
     }
+    if rejected_form is not None:
+        form_key, context["active_source"] = __FORM_SOURCES[type(rejected_form)]
+        context[form_key] = rejected_form
+    return context
 
 
 def __log_context(request):
@@ -164,22 +181,52 @@ def database_page(request):
     )
 
 
-@login_required
-@require_POST
-def document_upload(request):
-    """Add an uploaded document, or show the Database page again with what went wrong."""
+def __add_document(request, build_form, add):
     if not __is_allowed(request, RoleAccessService.DEVELOPER_ROLES):
         return HttpResponseForbidden()
-    form = DocumentUploadForm(request.POST, request.FILES)
+    form = build_form()
     if not form.is_valid():
         return render(request, "admin/database.html", __database_context(form), status=400)
     try:
-        row = DocumentManagementService().add_text_document(**form.document_values())
+        row = add(form)
     except DocumentIngestionError as error:
         messages.error(request, str(error))
     else:
         messages.success(request, f"'{row.title}' was added and split into {__passage_phrase(row)}.")
     return redirect("admin_tools:database")
+
+
+@login_required
+@require_POST
+def document_upload(request):
+    """Add an uploaded text file or pasted text, or show the Database page again with what went wrong."""
+    return __add_document(
+        request,
+        lambda: DocumentUploadForm(request.POST, request.FILES),
+        lambda form: DocumentManagementService().add_text_document(**form.document_values()),
+    )
+
+
+@login_required
+@require_POST
+def document_upload_pdf(request):
+    """Add an uploaded PDF, or show the Database page again with what went wrong."""
+    return __add_document(
+        request,
+        lambda: PdfUploadForm(request.POST, request.FILES),
+        lambda form: PdfIngestionService().add(**form.pdf_values()),
+    )
+
+
+@login_required
+@require_POST
+def document_add_weblink(request):
+    """Add a web page by its address, or show the Database page again with what went wrong."""
+    return __add_document(
+        request,
+        lambda: WebLinkForm(request.POST),
+        lambda form: WebIngestionService().add(**form.link_values()),
+    )
 
 
 @login_required

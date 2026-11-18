@@ -15,16 +15,14 @@ class DocumentManagementListTests(TestCase):
     def test_no_documents_returns_empty_list(self):
         self.assertEqual(DocumentManagementService().list_documents(), [])
 
-    def test_lists_documents_by_title_with_type_and_citable(self):
-        save_text_document("Zoning Rules", "Text.", citable=False)
+    def test_lists_documents_by_title_with_type(self):
+        save_text_document("Zoning Rules", "Text.")
         save_text_document("Appeals Guide", "Text.")
 
         rows = DocumentManagementService().list_documents()
 
         self.assertEqual([row.title for row in rows], ["Appeals Guide", "Zoning Rules"])
-        self.assertEqual(rows[0].type_label, "Text")
-        self.assertTrue(rows[0].citable)
-        self.assertFalse(rows[1].citable)
+        self.assertEqual([row.type_label for row in rows], ["Text", "Text"])
 
     def test_document_with_passages_is_ready(self):
         document = save_text_document("FEMA Guide", "Text.")
@@ -118,20 +116,19 @@ class DocumentManagementListTests(TestCase):
     def test_add_text_document_saves_and_indexes(self):
         service = DocumentManagementService(embedder=ConstantEmbedder())
 
-        row = service.add_text_document("Shelter Guide", "Find a shelter near you.", citable=False)
+        row = service.add_text_document("Shelter Guide", "Find a shelter near you.")
 
         document = TextDocument.objects.get()
         self.assertEqual(row.id, document.pk)
         self.assertEqual(row.title, "Shelter Guide")
         self.assertEqual(row.type_label, "Text")
-        self.assertFalse(row.citable)
         self.assertGreater(row.passage_count, 0)
         self.assertEqual(row.passage_count, document.fragments.count())
 
     def test_failed_indexing_saves_nothing_and_explains_why(self):
         service = DocumentManagementService(embedder=FailingEmbedder())
 
-        with self.assertLogs("documents.services.document_management_service", "ERROR"):
+        with self.assertLogs("documents.services.document_ingestor", "ERROR"):
             with self.assertRaisesMessage(
                 DocumentIngestionError,
                 "'Shelter Guide' could not be prepared for search: "

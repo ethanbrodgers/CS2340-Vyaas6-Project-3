@@ -7,12 +7,12 @@ from documents.tests.support import save_text_document
 
 
 class MemoryDocumentTests(TestCase):
-    def test_label_is_chat_memory_and_citable_stays_false(self):
-        document = self.__memory(self.__user("owner"), citable=True)
+    def test_label_is_chat_memory_and_it_is_a_memory(self):
+        document = self.__memory(self.__user("owner"))
 
         document.refresh_from_db()
         self.assertEqual(document.doc_type_label(), "Chat Memory")
-        self.assertFalse(document.citable)
+        self.assertTrue(document.is_memory())
 
     def test_available_only_to_the_owner(self):
         owner = self.__user("owner")
@@ -37,6 +37,7 @@ class MemoryDocumentTests(TestCase):
         self.assertTrue(document.available_to(owner))
         self.assertFalse(document.available_to(self.__user("other")))
         self.assertEqual(document.doc_type_label(), "Chat Memory")
+        self.assertTrue(document.is_memory())
         with self.assertRaises(NotImplementedError):
             document.get_view_link()
 
@@ -49,13 +50,13 @@ class MemoryDocumentTests(TestCase):
         self.assertTrue(document.available_to(AnonymousUser()))
         self.assertTrue(document.available_to(None))
         self.assertEqual(document.doc_type_label(), "Text")
+        self.assertFalse(document.is_memory())
 
-    def __memory(self, user, **fields):
+    def __memory(self, user):
         return MemoryDocument.objects.create(
             user=user,
             title="Houston flood",
             text="The user's home in Houston flooded.",
-            **fields,
         )
 
     @staticmethod

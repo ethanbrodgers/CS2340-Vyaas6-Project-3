@@ -4,7 +4,7 @@
 {% block title %}Database{% endblock %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=20261109">
+<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=20261118">
 {% endblock extra_head %}
 
 {% block content %}
@@ -30,22 +30,8 @@
 		</div>
 		{% include "admin/_document_table.html" %}
 	</section>
-	{% comment %}A rejected upload re-renders this page with a bound form, so the dialog reopens to show its errors.{% endcomment %}
-	<dialog
-		id="document-upload-dialog"
-		class="form-dialog"
-		aria-labelledby="upload-title"
-		{% if upload_form.is_bound %}data-open-on-load{% endif %}
-	>
-		<div class="form-dialog-header">
-			<h2 id="upload-title" class="form-dialog-title">Add a document</h2>
-			<button type="button" class="form-dialog-close" data-dialog-close aria-label="Close">
-				<i class="bi bi-x-lg" aria-hidden="true"></i>
-			</button>
-		</div>
-		{% include "admin/_document_upload_form.html" %}
-	</dialog>
+	{% include "admin/_document_add_dialog.html" %}
 	{% include "_confirm_dialog.html" with dialog_title="Delete document" confirm_label="Delete" %}
 </main>
-<script src="{% static 'js/database.js' %}?v=20261109" defer></script>
+<script src="{% static 'js/database.js' %}?v=20261118" defer></script>
 {% endblock %}

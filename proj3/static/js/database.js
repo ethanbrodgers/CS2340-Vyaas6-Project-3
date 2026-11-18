@@ -1,7 +1,10 @@
-// Opens the add-document dialog, confirms deletes, and shows busy states while documents are added or re-indexed.
+// Opens the add-document dialog, switches between its Text, PDF, and Web page forms, confirms deletes,
+// and shows busy states while documents are added or re-indexed.
 document.addEventListener("DOMContentLoaded", () => {
     setUpUploadDialog();
-    setUpUploadButton();
+    setUpSourceChoice();
+    setUpSelectedFileName();
+    setUpBusyButtons();
     setUpReindexButtons();
     setUpDeleteConfirmation();
 });
@@ -14,7 +17,7 @@ function setUpUploadDialog() {
     }
     const open = () => {
         dialog.showModal();
-        dialog.querySelector("input:not([type=hidden]), textarea")?.focus();
+        dialog.querySelector("input[name=document-source]:checked")?.focus();
     };
 
     openButton.addEventListener("click", open);
@@ -38,23 +41,60 @@ function setUpReindexButtons() {
     });
 }
 
-function setUpUploadButton() {
-    const uploadForm = document.getElementById("document-upload-form");
-    const uploadButton = document.getElementById("document-upload-submit");
-    if (!(uploadForm instanceof HTMLFormElement) || !(uploadButton instanceof HTMLButtonElement)) {
+function setUpSourceChoice() {
+    const choices = document.querySelectorAll("input[name=document-source]");
+    const panels = document.querySelectorAll("[data-source-panel]");
+
+    choices.forEach((choice) => {
+        choice.addEventListener("change", () => {
+            choices.forEach((other) => other.closest("label").classList.toggle("active", other.checked));
+            panels.forEach((panel) => {
+                panel.hidden = panel.dataset.sourcePanel !== choice.value;
+            });
+        });
+    });
+}
+
+function setUpSelectedFileName() {
+    const input = document.getElementById("id_pdf-file");
+    const nameLine = document.getElementById("pdf-file-name");
+    if (!(input instanceof HTMLInputElement) || !(nameLine instanceof HTMLParagraphElement)) {
         return;
     }
-    const label = uploadButton.querySelector("span");
-    const idleText = label.textContent;
-
-    uploadForm.addEventListener("submit", () => {
-        uploadButton.disabled = true;
-        label.textContent = "Adding...";
+    input.addEventListener("change", () => {
+        const file = input.files[0];
+        nameLine.hidden = !file;
+        nameLine.textContent = file ? `Selected: ${file.name} (${formatFileSize(file.size)})` : "";
     });
-    // Restores the button when the browser shows this page again from its back/forward cache.
-    window.addEventListener("pageshow", () => {
-        uploadButton.disabled = false;
-        label.textContent = idleText;
+}
+
+function formatFileSize(bytes) {
+    if (bytes < 1024 * 1024) {
+        return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+    }
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function setUpBusyButtons() {
+    document.querySelectorAll("form[data-busy-label]").forEach((form) => {
+        const button = form.querySelector("button[type=submit]");
+        const label = button?.querySelector("span");
+        if (!(button instanceof HTMLButtonElement) || !label) {
+            return;
+        }
+        const idleText = label.textContent;
+
+        form.addEventListener("submit", () => {
+            button.disabled = true;
+            label.textContent = form.dataset.busyLabel;
+            form.setAttribute("aria-busy", "true");
+        });
+        // Restores the button when the browser shows this page again from its back/forward cache.
+        window.addEventListener("pageshow", () => {
+            button.disabled = false;
+            label.textContent = idleText;
+            form.removeAttribute("aria-busy");
+        });
     });
 }
 

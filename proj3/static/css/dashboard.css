@@ -121,6 +121,25 @@
     white-space: nowrap;
 }
 
+.document-source-choice {
+    display: flex;
+    margin-bottom: 1rem;
+}
+
+.document-source-choice .btn {
+    flex: 1 1 0;
+}
+
+.document-source-choice .btn:focus-within {
+    box-shadow: 0 0 0 0.2rem rgba(108, 117, 125, 0.5);
+}
+
+.document-file-name {
+    margin: 0.25rem 0 0;
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+}
+
 .confirm-dialog {
     width: min(28rem, calc(100% - 2rem));
     padding: 1.25rem;

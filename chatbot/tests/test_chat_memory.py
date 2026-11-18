@@ -44,7 +44,7 @@ class ChatMemoryTests(TestCase):
 
         saved = list(MemoryDocument.objects.filter(user=user).order_by("id"))
         self.assertEqual([document.title for document in saved], ["Houston flood", "Household"])
-        self.assertTrue(all(document.citable is False for document in saved))
+        self.assertTrue(all(document.is_memory() for document in saved))
         self.assertEqual(Fragment.objects.filter(document__in=saved).count(), 2)
         prompt, messages = model.calls[0]
         self.assertIn("natural disasters", prompt)

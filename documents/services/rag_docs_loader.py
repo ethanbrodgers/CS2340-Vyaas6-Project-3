@@ -42,7 +42,7 @@ class RagDocsLoader:
         text = self.__read(path)
         with transaction.atomic():
             # Updating by title keeps the same document row, so saved citations stay linked.
-            document, _ = TextDocument.objects.update_or_create(
+            document, _ = TextDocument.plain_documents().update_or_create(
                 title=path.stem, defaults={"text": text}
             )
             self.__ingest(document, path)

@@ -5,6 +5,7 @@
 	action="{% url 'admin_tools:document_upload' %}"
 	enctype="multipart/form-data"
 	novalidate
+	data-busy-label="Adding..."
 >
 	{% csrf_token %}
 	{% if upload_form.errors %}
@@ -27,10 +28,6 @@
 		{{ upload_form.title }}
 		<small class="form-text text-muted">{{ upload_form.title.help_text }}</small>
 		{% include "_field_errors.html" with errors=upload_form.title.errors %}
-	</div>
-	<div class="form-group form-check">
-		{{ upload_form.citable }}
-		<label class="form-check-label" for="{{ upload_form.citable.id_for_label }}">{{ upload_form.citable.label }}</label>
 	</div>
 	<div class="form-dialog-actions">
 		<button type="button" class="btn btn-outline-secondary" data-dialog-close>Cancel</button>

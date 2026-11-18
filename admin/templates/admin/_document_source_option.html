@@ -1,0 +1,11 @@
+<label class="btn btn-outline-secondary{% if active_source == value %} active{% endif %}">
+	<input
+		type="radio"
+		name="document-source"
+		value="{{ value }}"
+		aria-controls="document-source-{{ value }}"
+		{% if active_source == value %}checked{% endif %}
+	>
+	<i class="bi {{ icon }}" aria-hidden="true"></i>
+	<span>{{ label }}</span>
+</label>

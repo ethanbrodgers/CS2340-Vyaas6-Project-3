@@ -97,6 +97,5 @@ class ChatMemory:
                 user=user,
                 title=document["title"],
                 text=document["text"],
-                citable=False,
             )
             VectorDB.ingest_document(saved, embedder=embedder)

@@ -7,6 +7,11 @@
 <main class="container document-page">
     <h1 class="document-title">{{ document.title }}</h1>
     <p class="document-type">Document type: {{ document.doc_type_label }}</p>
+    {% if document.source_url %}
+    <p class="document-type">Source: <a href="{{ document.source_url }}" target="_blank" rel="noopener noreferrer">{{ document.source_url }}</a></p>
+    {% elif document.original_filename %}
+    <p class="document-type">Original file: {{ document.original_filename }}</p>
+    {% endif %}
     {% if document.text %}
     <div class="document-text">{{ document.text }}</div>
     {% else %}

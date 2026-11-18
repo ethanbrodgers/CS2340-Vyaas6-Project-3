@@ -5,7 +5,6 @@
 			<tr>
 				<th scope="col">Title</th>
 				<th scope="col">Type</th>
-				<th scope="col">Citable</th>
 				<th scope="col" class="text-right">Passages</th>
 				<th scope="col">Status</th>
 				<th scope="col">Added</th>
@@ -17,7 +16,6 @@
 			<tr>
 				<td>{{ document.title }}</td>
 				<td>{{ document.type_label }}</td>
-				<td>{{ document.citable|yesno:"Yes,No" }}</td>
 				<td class="text-right">{{ document.passage_count }}</td>
 				<td>
 					{% if document.is_ready %}
