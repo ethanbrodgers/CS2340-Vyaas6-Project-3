@@ -3,7 +3,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from documents.models import Document
-from documents.tests.support import save_text_document
+from documents.tests.support import save_memory_document, save_text_document
 
 
 class TextDocumentPageTests(TestCase):
@@ -33,10 +33,11 @@ class TextDocumentPageTests(TestCase):
     def test_missing_document_is_not_found(self):
         self.assertEqual(self.__get(99999).status_code, 404)
 
-    def test_non_citable_document_is_not_found(self):
-        document = save_text_document("Internal notes", "Text", citable=False)
+    def test_chat_memory_is_not_found_even_for_its_owner(self):
+        memory = save_memory_document("Lives in Sacramento")
+        self.client.force_login(memory.user)
 
-        self.assertEqual(self.__get(document.pk).status_code, 404)
+        self.assertEqual(self.__get(memory.pk).status_code, 404)
 
     def test_document_of_another_type_is_not_found(self):
         document = Document.objects.create(title="Generic", text="Text")

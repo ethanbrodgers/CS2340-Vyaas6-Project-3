@@ -46,13 +46,15 @@ def save_fragment(document, content):
     return Fragment.objects.create(document=document, content=content, vectorization=[1.0])
 
 
-def save_document_with_fragments(title, *contents, citable=True):
+def save_document_with_fragments(title, *contents):
     """Save a text document and one fragment per content string."""
-    document = save_text_document(title, " ".join(contents), citable=citable)
+    document = save_text_document(title, " ".join(contents))
     return [save_fragment(document, content) for content in contents]
 
 
-def stub_fragment(document_id, content, citable=True):
+def stub_fragment(document_id, content, memory=False):
     """Return an unsaved stand-in for a fragment and its document."""
-    document = SimpleNamespace(pk=document_id, title=f"Doc {document_id}", citable=citable)
+    document = SimpleNamespace(
+        pk=document_id, title=f"Doc {document_id}", is_memory=lambda: memory
+    )
     return SimpleNamespace(document_id=document_id, document=document, content=content)

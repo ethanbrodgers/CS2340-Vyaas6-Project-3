@@ -48,6 +48,7 @@ class DatabasePageTests(RoleLoginTestCase):
         self.assertContains(response, "FEMA Appeals Guide")
         self.assertContains(response, "Not ready")
         self.assertNotContains(response, "No documents yet.")
+        self.assertNotContains(response, "Citable")
 
     def test_table_shows_date_added(self):
         document = save_text_document("FEMA Appeals Guide", "Text.")
@@ -175,7 +176,7 @@ class DocumentUploadTests(RoleLoginTestCase):
 
         self.assertContains(response, reverse("admin_tools:document_upload"))
         self.assertContains(response, 'enctype="multipart/form-data"')
-        self.assertContains(response, "Chatbot can cite this")
+        self.assertNotContains(response, "Chatbot can cite this")
 
     def test_upload_form_is_in_dialog_opened_by_button(self):
         response = self.client.get(reverse("admin_tools:database"))
@@ -197,7 +198,6 @@ class DocumentUploadTests(RoleLoginTestCase):
         document = TextDocument.objects.get()
         self.assertEqual(document.title, "shelter-guide")
         self.assertEqual(document.text, "Find a shelter near you.")
-        self.assertTrue(document.citable)
         self.assertGreater(document.fragments.count(), 0)
 
     def test_upload_shows_passage_count_in_success_message(self):
@@ -208,11 +208,6 @@ class DocumentUploadTests(RoleLoginTestCase):
         )
 
         self.assertContains(response, "&#x27;Shelter Guide&#x27; was added and split into 1 passage.")
-
-    def test_unchecked_citable_is_saved(self):
-        self.__upload(self.__file("guide.txt", b"Text."), citable=False)
-
-        self.assertFalse(TextDocument.objects.get().citable)
 
     def test_no_file_and_no_text_shows_explicit_error(self):
         response = self.__upload(None)
@@ -337,12 +332,8 @@ class DocumentUploadTests(RoleLoginTestCase):
         self.assertContains(response, "The document was not added.", status_code=400)
         self.assertFalse(Document.objects.exists())
 
-    def __upload(
-        self, upload, title="", pasted_text="", citable=True, embedder=None, follow=False
-    ):
+    def __upload(self, upload, title="", pasted_text="", embedder=None, follow=False):
         data = {"title": title, "pasted_text": pasted_text}
-        if citable:
-            data["citable"] = "on"
         if upload is not None:
             data["file"] = upload
         with patch.object(FastEmbedEmbedder, "get_shared", return_value=embedder or ConstantEmbedder()):

@@ -9,7 +9,6 @@ class DocumentRow:
     id: int
     title: str
     type_label: str
-    citable: bool
     passage_count: int
     created_at: datetime | None
 

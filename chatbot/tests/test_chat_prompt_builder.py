@@ -8,7 +8,7 @@ from chatbot.tests.support import stub_fragment as fragment
 
 class ChatPromptBuilderTests(SimpleTestCase):
     def test_includes_numbered_sources_and_background(self):
-        source_set = SourceSet([fragment(4, "Shelter is open."), fragment(5, "Quiet", citable=False)])
+        source_set = SourceSet([fragment(4, "Shelter is open."), fragment(5, "Quiet", memory=True)])
 
         prompt = ChatPromptBuilder().build(source_set)
 

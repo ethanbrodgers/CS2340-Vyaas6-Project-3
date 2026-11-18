@@ -36,7 +36,7 @@ class SourceSet:
 
     @property
     def background(self):
-        """Passages from non-citable documents, which inform answers but are never cited."""
+        """Passages from the user's chat memories, which inform answers but are never cited."""
         return list(self.__background)
 
     def is_empty(self):
@@ -52,7 +52,7 @@ class SourceSet:
     def __group(self, fragments):
         by_document = {}
         for fragment in fragments:
-            if not fragment.document.citable:
+            if fragment.document.is_memory():
                 self.__background.append(fragment.content)
                 continue
             if fragment.document_id not in by_document:

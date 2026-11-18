@@ -32,12 +32,6 @@ class DocumentUploadForm(forms.Form):
         error_messages={"max_length": "Title must be 255 characters or fewer."},
         widget=forms.TextInput(attrs={"class": "form-control"}),
     )
-    citable = forms.BooleanField(
-        label="Chatbot can cite this",
-        required=False,
-        initial=True,
-        widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
-    )
 
     def clean_file(self):
         """Reject files that are the wrong type, too large, unreadable, or empty."""
@@ -69,11 +63,10 @@ class DocumentUploadForm(forms.Form):
         return cleaned_data
 
     def document_values(self):
-        """Return the title, text, and citable values for the validated document."""
+        """Return the title and text for the validated document."""
         return {
             "title": self.__title(),
             "text": self.cleaned_data.get("file_text") or self.cleaned_data["pasted_text"],
-            "citable": self.cleaned_data["citable"],
         }
 
     def __add_source_error(self, has_both):

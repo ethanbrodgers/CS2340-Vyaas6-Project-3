@@ -10,7 +10,6 @@ class Document(models.Model):
 
     title = models.CharField(max_length=255)
     text = models.TextField(blank=True)
-    citable = models.BooleanField(default=True)
     # Empty for documents added before this field existed.
     created_at = models.DateTimeField(auto_now_add=True, null=True)
 
@@ -35,11 +34,18 @@ class Document(models.Model):
             return True
         return specific.available_to(user)
 
+    def is_memory(self):
+        """Return True if this document is a fact remembered about one user."""
+        specific = self.__specific_excl_self()
+        if specific is None:
+            return False
+        return specific.is_memory()
+
     @classmethod
     def get_viewable(cls, document_id, user):
-        """Return the citable document if the user may see it, else raise DoesNotExist."""
-        document = cls.objects.get(pk=document_id, citable=True)
-        if not document.available_to(user):
+        """Return the document if it has a page the user may see, else raise DoesNotExist."""
+        document = cls.objects.get(pk=document_id)
+        if document.is_memory() or not document.available_to(user):
             raise cls.DoesNotExist
         return document
 
@@ -127,9 +133,9 @@ class MemoryDocument(Document):
             return False
         return user.pk == self.user_id
 
-    def save(self, *args, **kwargs):
-        self.citable = False
-        super().save(*args, **kwargs)
+    def is_memory(self):
+        """Return True because this document is a chat memory."""
+        return True
 
 
 class Fragment(models.Model):

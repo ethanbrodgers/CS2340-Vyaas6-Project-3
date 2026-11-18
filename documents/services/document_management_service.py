@@ -25,11 +25,11 @@ class DocumentManagementService:
         documents = self.__reference_documents().annotate(passage_total=Count("fragments"))
         return [self.__to_row(document) for document in documents.order_by("title", "id")]
 
-    def add_text_document(self, title, text, citable=True):
+    def add_text_document(self, title, text):
         """Save a text document and prepare it for search, saving nothing if either step fails."""
         try:
             with transaction.atomic():
-                document = TextDocument.objects.create(title=title, text=text, citable=citable)
+                document = TextDocument.objects.create(title=title, text=text)
                 VectorDB.ingest_document(document, embedder=self.__embedder)
         except (ValueError, RuntimeError) as error:
             logger.error("Could not ingest document '%s': %s", title, error)
@@ -85,7 +85,6 @@ class DocumentManagementService:
             id=document.pk,
             title=document.title,
             type_label=self.__type_label(document),
-            citable=document.citable,
             passage_count=document.passage_total,
             created_at=document.created_at,
         )
