@@ -4,20 +4,26 @@
 {% block title %}Todo{% endblock %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=20261109">
+<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=20261117">
 {% endblock extra_head %}
 
 {% block content %}
 <main class="container todo-page">
-	<h1>Todo</h1>
+	<header class="todo-page-header">
+		<h1>Todo</h1>
+		<p class="todo-page-intro">Steps from your chats, saved as checklists.</p>
+	</header>
 	{% include "_messages.html" %}
 	{% csrf_token %}
 	{% for todo_list in todo_lists %}
 		{% include "todo/_todo_list.html" %}
 	{% empty %}
-		<p class="text-muted">No todo lists yet. When a chat reply lists steps for you to take, they will appear here.</p>
+		<div class="dev-empty-state">
+			<i class="bi bi-list-check todo-empty-icon" aria-hidden="true"></i>
+			<p class="mb-0">No todo lists yet. When a chat reply lists steps for you to take, they will appear here.</p>
+		</div>
 	{% endfor %}
 	{% include "_confirm_dialog.html" with dialog_title="Delete todo list" confirm_label="Delete" %}
 </main>
-<script src="{% static 'todo/todo.js' %}?v=20261109" defer></script>
+<script src="{% static 'todo/todo.js' %}?v=20261117" defer></script>
 {% endblock %}

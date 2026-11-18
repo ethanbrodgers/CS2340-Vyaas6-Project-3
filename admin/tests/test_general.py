@@ -81,9 +81,9 @@ class UsageLogTests(TestCase):
     def test_log_groups_queries_by_user_and_guest(self):
         response = self.client.get(reverse("admin_tools:log"))
 
-        self.assertContains(response, "<strong>alice</strong> sent 1 query.")
-        self.assertContains(response, "<strong>Guest</strong> sent 1 query.")
-        self.assertContains(response, "812 ms", count=2)
+        self.assertContains(response, '<tr data-account="alice">', count=2)
+        self.assertContains(response, '<tr data-account="guest">', count=2)
+        self.assertContains(response, "0.8 s", count=8)
 
     def test_log_entries_refresh_requires_administrator(self):
         self.assertContains(self.client.get(reverse("admin_tools:log_entries")), "alice")

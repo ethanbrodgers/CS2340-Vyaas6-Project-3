@@ -1,9 +1,161 @@
 {% extends "base.html" %}
+{% load static usage_format %}
 
 {% block title %}Performance{% endblock %}
 
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=20261117b">
+{% endblock extra_head %}
+
 {% block content %}
-<main class="container">
-	<h1>Performance</h1>
+<main class="container dev-page">
+	<header class="dev-page-header">
+		<h1>Performance</h1>
+		<p class="dev-page-intro">How quickly and reliably the chatbot answered, checked against the responsiveness requirement.</p>
+	</header>
+	{% include "_messages.html" %}
+	<div class="page-toolbar">
+		{% include "admin/_page_toolbar.html#range-picker" with label="Time range" param="days" current=report.window %}
+		{% include "admin/_page_toolbar.html#refresh-status" with time_id="performance-updated" %}
+	</div>
+	{% with field=target_form.response_seconds %}
+	<form class="target-form" method="post" action="{% url 'admin_tools:performance_target' %}?days={{ report.window.key }}">
+		{% csrf_token %}
+		<label for="{{ field.id_for_label }}">{{ field.label }}</label>
+		<div class="target-form-row">
+			{{ field }}
+			<button type="submit" class="btn btn-primary">Save target</button>
+		</div>
+		<small class="form-text text-muted">{{ field.help_text }}</small>
+		{% include "_field_errors.html" with errors=field.errors %}
+	</form>
+	{% endwith %}
+	<div id="performance-error" class="alert alert-warning" role="alert" hidden>
+		The performance summary could not be refreshed. It will try again shortly.
+	</div>
+	<div id="performance-summary" data-url="{% url 'admin_tools:performance_summary' %}?days={{ report.window.key }}">
+		{% partialdef summary inline %}
+		{% if report.has_data %}
+		<section class="dev-section" aria-labelledby="requirements-title">
+			<h2 id="requirements-title" class="dev-section-title">Responsiveness requirement</h2>
+			<p class="requirement-summary">
+				{% if report.meets_all %}
+				The chatbot met every part of the requirement for this range.
+				{% else %}
+				The chatbot did not meet every part of the requirement for this range.
+				{% endif %}
+			</p>
+			<ul class="requirement-list">
+				{% for check in report.checks %}
+				<li class="requirement-check">
+					{% if check.passed %}
+					<i class="bi bi-check-circle-fill requirement-icon usage-status-ok" aria-hidden="true"></i>
+					{% else %}
+					<i class="bi bi-x-circle-fill requirement-icon requirement-failed" aria-hidden="true"></i>
+					{% endif %}
+					<div>
+						<h3 class="requirement-title">
+							{{ check.title }}:
+							{% if check.passed %}<span class="usage-status-ok">Met</span>{% else %}<span class="requirement-failed">Not met</span>{% endif %}
+						</h3>
+						<p class="requirement-result">{{ check.result }}</p>
+						<p class="requirement-goal">{{ check.goal }}</p>
+					</div>
+				</li>
+				{% endfor %}
+			</ul>
+		</section>
+		{% with totals=report.totals %}
+		<dl class="usage-overview" aria-label="Totals">
+			<div class="usage-stat">
+				<dt class="usage-stat-label">Chat attempts</dt>
+				<dd class="usage-stat-value">{{ totals.query_count }}</dd>
+				<dd class="usage-stat-note">{{ totals.completed_count }} answered</dd>
+			</div>
+			<div class="usage-stat">
+				<dt class="usage-stat-label">Failure rate</dt>
+				<dd class="usage-stat-value">{{ report.failure_percent|percent }}</dd>
+				<dd class="usage-stat-note">{{ totals.model_failure_count }} failed attempt{{ totals.model_failure_count|pluralize }}</dd>
+			</div>
+			<div class="usage-stat">
+				<dt class="usage-stat-label">Average response time</dt>
+				<dd class="usage-stat-value">{{ totals.average_total_ms|seconds }}</dd>
+				<dd class="usage-stat-note">Search {{ totals.average_retrieval_ms|seconds }}, writing {{ totals.average_generation_ms|seconds }}</dd>
+			</div>
+			<div class="usage-stat">
+				<dt class="usage-stat-label">95th percentile</dt>
+				<dd class="usage-stat-value">{{ totals.p95_total_ms|seconds }}</dd>
+				<dd class="usage-stat-note">95% of answers were this fast or faster</dd>
+			</div>
+			<div class="usage-stat">
+				<dt class="usage-stat-label">Slowest response</dt>
+				<dd class="usage-stat-value">{{ totals.max_total_ms|seconds }}</dd>
+				<dd class="usage-stat-note">Target: {{ report.target.response_ms|seconds }}</dd>
+			</div>
+			<div class="usage-stat">
+				<dt class="usage-stat-label">Answered without documents</dt>
+				<dd class="usage-stat-value">{{ totals.retrieval_unavailable_count }}</dd>
+				<dd class="usage-stat-note">Document search was unavailable</dd>
+			</div>
+		</dl>
+		{% endwith %}
+		<section class="dev-section" aria-labelledby="charts-title">
+			<h2 id="charts-title" class="dev-section-title">Daily trends</h2>
+			<div class="chart-grid">
+				<figure class="chart-card">
+					<figcaption class="chart-title">Response time per day</figcaption>
+					<div class="chart-canvas">
+						<canvas id="response-time-chart" role="img" aria-label="Average and 95th percentile response time per day compared with the target. The same numbers are in the daily breakdown table."></canvas>
+					</div>
+				</figure>
+				<figure class="chart-card">
+					<figcaption class="chart-title">Answered and failed attempts per day</figcaption>
+					<div class="chart-canvas">
+						<canvas id="attempts-chart" role="img" aria-label="Answered and failed chat attempts per day. The same numbers are in the daily breakdown table."></canvas>
+					</div>
+				</figure>
+			</div>
+		</section>
+		<section class="dev-section" aria-labelledby="daily-title">
+			<h2 id="daily-title" class="dev-section-title">Daily breakdown</h2>
+			<div class="table-responsive usage-table-scroll">
+				<table class="table usage-table">
+					<thead>
+						<tr>
+							<th scope="col">Date (UTC)</th>
+							<th scope="col" class="text-right">Attempts</th>
+							<th scope="col" class="text-right">Answered</th>
+							<th scope="col" class="text-right">Failed</th>
+							<th scope="col" class="text-right">Without documents</th>
+							<th scope="col" class="text-right">Average response</th>
+							<th scope="col" class="text-right">95th percentile</th>
+						</tr>
+					</thead>
+					<tbody>
+						{% for row in report.daily reversed %}
+						<tr>
+							<td class="usage-time">{{ row.day|date:"D, M j" }}</td>
+							<td class="text-right usage-number">{{ row.query_count }}</td>
+							<td class="text-right usage-number">{{ row.completed_count }}</td>
+							<td class="text-right usage-number">{{ row.model_failure_count }}</td>
+							<td class="text-right usage-number">{{ row.retrieval_unavailable_count }}</td>
+							<td class="text-right usage-number">{% if row.completed_count %}{{ row.average_total_ms|seconds }}{% else %}<span class="text-muted">None</span>{% endif %}</td>
+							<td class="text-right usage-number">{% if row.completed_count %}{{ row.p95_total_ms|seconds }}{% else %}<span class="text-muted">None</span>{% endif %}</td>
+						</tr>
+						{% endfor %}
+					</tbody>
+				</table>
+			</div>
+		</section>
+		{{ report.chart_data|json_script:"performance-chart-data" }}
+		{% else %}
+		<p class="dev-empty-state">
+			No chat attempts were recorded {% if report.window.days == 1 %}today{% else %}in the {{ report.window.label|lower }}{% endif %}.
+		</p>
+		{% endif %}
+		{% endpartialdef %}
+	</div>
 </main>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" crossorigin="anonymous" defer></script>
+<script src="{% static 'admin/performance.js' %}?v=20261117" defer></script>
 {% endblock %}

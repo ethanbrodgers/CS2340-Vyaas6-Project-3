@@ -1,0 +1,11 @@
+<li class="list-group-item todo-item{% if item.complete %} todo-item-complete{% endif %}">
+	<div class="custom-control custom-checkbox todo-item-check">
+		<input type="checkbox" class="custom-control-input todo-toggle" id="todo-item-{{ item.pk }}"
+			data-url="{% url 'todo:toggle_item' item.pk %}"{% if item.complete %} checked{% endif %}>
+		<label for="todo-item-{{ item.pk }}" class="custom-control-label todo-item-name">{{ item.name }}</label>
+	</div>
+	<span class="todo-priority todo-priority-{{ item.priority }}">
+		{% if item.priority == "high" %}<i class="bi bi-flag-fill" aria-hidden="true"></i>{% endif %}
+		{{ item.get_priority_display }}
+	</span>
+</li>

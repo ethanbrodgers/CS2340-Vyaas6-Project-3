@@ -10,15 +10,18 @@ from chatbot.models import QueryDiagnostic
 class DiagnosticsService:
     """Summarize chat attempts as totals and one point per day."""
 
-    def snapshot(self, days):
-        """Return anonymized totals and one daily point per day in the window."""
+    def snapshot(self, days, target_ms=None):
+        """Return anonymized totals and one daily point per day in the window.
+
+        When `target_ms` is given, totals also count answers that arrived within it.
+        """
         day_count = self.__require_day_count(days)
         window_start = self.__window_start(day_count)
         attempts = self.__attempts_in_window(window_start, day_count)
         return {
             "days": day_count,
             "bucket": "day",
-            "totals": self.__totals(attempts),
+            "totals": self.__totals(attempts, target_ms),
             "series": self.__series(window_start, day_count, attempts),
         }
 
@@ -43,22 +46,35 @@ class DiagnosticsService:
             for day in self.__days(window_start, day_count)
         ]
 
-    def __totals(self, attempts):
+    def __totals(self, attempts, target_ms):
         completed = self.__completed(attempts)
         return {
             **self.__counts(attempts),
-            "average_total_ms": self.__average(completed, "total_ms"),
+            **self.__total_timings(completed),
             "average_retrieval_ms": self.__average(completed, "retrieval_ms"),
             "average_generation_ms": self.__average(completed, "generation_ms"),
-            "p95_total_ms": self.__p95_total(completed),
+            "max_total_ms": max(self.__total_values(completed), default=None),
+            "within_target_count": self.__within_target_count(completed, target_ms),
         }
 
     def __day_point(self, day, attempts):
         return {
             "date": day.isoformat(),
             **self.__counts(attempts),
-            "average_total_ms": self.__average(self.__completed(attempts), "total_ms"),
+            **self.__total_timings(self.__completed(attempts)),
         }
+
+    def __total_timings(self, completed):
+        return {
+            "completed_count": len(completed),
+            "average_total_ms": self.__average(completed, "total_ms"),
+            "p95_total_ms": self.__p95_total(completed),
+        }
+
+    def __within_target_count(self, completed, target_ms):
+        if target_ms is None:
+            return None
+        return sum(value <= target_ms for value in self.__total_values(completed))
 
     def __counts(self, attempts):
         return {
@@ -106,11 +122,11 @@ class DiagnosticsService:
         return round(sum(values) / len(values))
 
     @staticmethod
-    def __p95_total(attempts):
-        '''returns the attempt at the 95th percentile in total_ms'''
-        values = sorted(
-            attempt.total_ms for attempt in attempts if attempt.total_ms is not None
-        )
+    def __total_values(attempts):
+        return [attempt.total_ms for attempt in attempts if attempt.total_ms is not None]
+
+    def __p95_total(self, attempts):
+        values = sorted(self.__total_values(attempts))
         if not values:
             return None
         index = math.ceil(0.95 * len(values)) - 1

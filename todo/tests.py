@@ -128,6 +128,24 @@ class TodoServiceTests(TestCase):
             self.service.delete_list(other, todo_list.pk)
 
 
+class TodoListProgressTests(TestCase):
+    def setUp(self):
+        self.todo_list = TodoList.objects.create(user=make_user("owner"), title="Evacuate")
+
+    def test_empty_list_has_no_progress(self):
+        self.assertEqual(self.todo_list.completed_count(), 0)
+        self.assertEqual(self.todo_list.progress_percent(), 0)
+
+    def test_counts_done_tasks_and_rounds_percent(self):
+        for index, complete in enumerate([True, False, False]):
+            TodoItem.objects.create(
+                todo_list=self.todo_list, name=f"Task {index}", complete=complete
+            )
+
+        self.assertEqual(self.todo_list.completed_count(), 1)
+        self.assertEqual(self.todo_list.progress_percent(), 33)
+
+
 class TodoPageTests(TestCase):
     def setUp(self):
         self.user = make_user("owner")
@@ -143,6 +161,7 @@ class TodoPageTests(TestCase):
         self.assertContains(response, "Leave the flooded area")
         self.assertContains(response, "High")
         self.assertContains(response, "bi-trash")
+        self.assertContains(response, '<span class="todo-done-count">0</span>')
 
     def test_toggle_strikes_and_unstrikes_task(self):
         url = reverse("todo:toggle_item", args=[self.item.pk])

@@ -1,3 +1,4 @@
+from decimal import Decimal
 from pathlib import Path
 
 from django import forms
@@ -111,3 +112,35 @@ class DocumentUploadForm(forms.Form):
         if not text.strip():
             raise forms.ValidationError("The document has no text to add.")
         return text
+
+
+class ResponseTargetForm(forms.Form):
+    """Validate the response time goal an administrator enters, in seconds."""
+
+    MIN_SECONDS = Decimal("0.5")
+    MAX_SECONDS = Decimal("120")
+
+    response_seconds = forms.DecimalField(
+        label="Response time target (seconds)",
+        min_value=MIN_SECONDS,
+        max_value=MAX_SECONDS,
+        decimal_places=1,
+        help_text="Answers slower than this count against the response time requirement.",
+        error_messages={
+            "required": "Enter a response time target.",
+            "invalid": "Enter the target as a number of seconds, such as 8 or 7.5.",
+            "min_value": "The target must be at least 0.5 seconds.",
+            "max_value": "The target can be at most 120 seconds.",
+            "max_decimal_places": "Use at most one decimal place, such as 7.5.",
+        },
+        widget=forms.NumberInput(attrs={"class": "form-control", "step": "0.1", "min": "0.5", "max": "120"}),
+    )
+
+    @classmethod
+    def for_target_ms(cls, response_ms):
+        """Return an unbound form showing the current target in seconds."""
+        return cls(initial={"response_seconds": Decimal(response_ms) / 1000})
+
+    def response_ms(self):
+        """Return the validated target in whole milliseconds."""
+        return int(self.cleaned_data["response_seconds"] * 1000)

@@ -1,10 +1,16 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponseForbidden
+from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseForbidden
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from admin.forms import DocumentUploadForm
+from admin.forms import DocumentUploadForm, ResponseTargetForm
+from admin.models import ResponseTimeTarget
+from admin.services.display_format import DisplayFormat
+from admin.services.responsiveness_report_service import ResponsivenessReportService
+from admin.services.time_window import InvalidTimeWindowError, PerformanceWindows, UsageWindows
+from admin.services.usage_log_csv_exporter import UsageLogCsvExporter
 from admin.services.usage_log_service import UsageLogService
 from documents.errors import DocumentIngestionError, DocumentNotFoundError
 from documents.services.document_management_service import DocumentManagementService
@@ -22,8 +28,19 @@ def __database_context(upload_form=None):
     }
 
 
-def __log_context():
-    return {"usage_log": UsageLogService().summaries()}
+def __log_context(request):
+    window = UsageWindows.from_key(request.GET.get("range"))
+    return {"usage_log": UsageLogService().usage_log(window), "windows": UsageWindows.CHOICES}
+
+
+def __performance_context(request, target_form=None):
+    window = PerformanceWindows.from_key(request.GET.get("days"))
+    report = ResponsivenessReportService().report(window)
+    return {
+        "report": report,
+        "windows": PerformanceWindows.CHOICES,
+        "target_form": target_form or ResponseTargetForm.for_target_ms(report.target.response_ms),
+    }
 
 
 def __passage_phrase(row):
@@ -31,17 +48,31 @@ def __passage_phrase(row):
     return f"{row.passage_count} {passage_word}"
 
 
-def __render_page(request, template_name, allowed_roles, build_context=dict):
+def __render_page(request, template_name, allowed_roles, build_context=dict, status=200):
     if not __is_allowed(request, allowed_roles):
         return HttpResponseForbidden()
-    return render(request, template_name, build_context())
+    try:
+        context = build_context()
+    except InvalidTimeWindowError as error:
+        return HttpResponseBadRequest(str(error))
+    return render(request, template_name, context, status=status)
+
+
+def __csv_download(filename, write_rows):
+    response = HttpResponse(content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    write_rows(response)
+    return response
 
 
 @login_required
 def log_page(request):
     """Render the log page for Administrator-role accounts."""
     return __render_page(
-        request, "admin/log.html", RoleAccessService.ADMINISTRATOR_ROLES, __log_context
+        request,
+        "admin/log.html",
+        RoleAccessService.ADMINISTRATOR_ROLES,
+        lambda: __log_context(request),
     )
 
 
@@ -49,7 +80,26 @@ def log_page(request):
 def log_entries(request):
     """Render the usage log entries so the log page can refresh them."""
     return __render_page(
-        request, "admin/_usage_list.html", RoleAccessService.ADMINISTRATOR_ROLES, __log_context
+        request,
+        "admin/log.html#usage-log",
+        RoleAccessService.ADMINISTRATOR_ROLES,
+        lambda: __log_context(request),
+    )
+
+
+@login_required
+def log_export(request):
+    """Download the answered queries in the chosen time range as a CSV file."""
+    if not __is_allowed(request, RoleAccessService.ADMINISTRATOR_ROLES):
+        return HttpResponseForbidden()
+    try:
+        window = UsageWindows.from_key(request.GET.get("range"))
+    except InvalidTimeWindowError as error:
+        return HttpResponseBadRequest(str(error))
+    queries = UsageLogService().queries(window)
+    return __csv_download(
+        f"usage-log-{window.key}.csv",
+        lambda output: UsageLogCsvExporter().write(queries, output),
     )
 
 
@@ -60,7 +110,47 @@ def performance_page(request):
         request,
         "admin/performance.html",
         RoleAccessService.ADMINISTRATOR_ROLES,
+        lambda: __performance_context(request),
     )
+
+
+@login_required
+def performance_summary(request):
+    """Render the performance summary so the page can refresh it."""
+    return __render_page(
+        request,
+        "admin/performance.html#summary",
+        RoleAccessService.ADMINISTRATOR_ROLES,
+        lambda: __performance_context(request),
+    )
+
+
+@login_required
+@require_POST
+def performance_target(request):
+    """Save the response time target, or show the Performance page again with what went wrong."""
+    if not __is_allowed(request, RoleAccessService.ADMINISTRATOR_ROLES):
+        return HttpResponseForbidden()
+    form = ResponseTargetForm(request.POST)
+    if not form.is_valid():
+        return __render_page(
+            request,
+            "admin/performance.html",
+            RoleAccessService.ADMINISTRATOR_ROLES,
+            lambda: __performance_context(request, form),
+            status=400,
+        )
+    ResponseTimeTarget.save_ms(form.response_ms(), request.user)
+    messages.success(request, f"Response time target set to {DisplayFormat.seconds(form.response_ms())}.")
+    return redirect(__performance_url(request))
+
+
+def __performance_url(request):
+    try:
+        key = PerformanceWindows.from_key(request.GET.get("days")).key
+    except InvalidTimeWindowError:
+        key = PerformanceWindows.DEFAULT_KEY
+    return f"{reverse('admin_tools:performance')}?days={key}"
 
 
 @login_required

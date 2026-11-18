@@ -157,6 +157,11 @@ MAILERS = {
 ANTHROPIC_API_KEY = os.environ.get('ANTHROPIC_API_KEY')
 ANTHROPIC_MODEL = os.environ.get('ANTHROPIC_MODEL')
 
+# Responsiveness requirement checked on the Performance page.
+CHATBOT_RESPONSE_TARGET_MS = int(os.environ.get('CHATBOT_RESPONSE_TARGET_MS', '10000'))
+CHATBOT_RESPONSE_TARGET_PERCENT = float(os.environ.get('CHATBOT_RESPONSE_TARGET_PERCENT', '95'))
+CHATBOT_MAX_FAILURE_PERCENT = float(os.environ.get('CHATBOT_MAX_FAILURE_PERCENT', '5'))
+
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "dashboard"
 LOGOUT_REDIRECT_URL = "login"

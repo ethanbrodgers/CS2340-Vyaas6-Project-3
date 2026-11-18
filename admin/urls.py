@@ -7,7 +7,10 @@ app_name = "admin_tools"
 urlpatterns = [
     path("log/", views.log_page, name="log"),
     path("log/entries/", views.log_entries, name="log_entries"),
+    path("log/export/", views.log_export, name="log_export"),
     path("performance/", views.performance_page, name="performance"),
+    path("performance/summary/", views.performance_summary, name="performance_summary"),
+    path("performance/target/", views.performance_target, name="performance_target"),
     path("database/", views.database_page, name="database"),
     path("database/upload/", views.document_upload, name="document_upload"),
     path(

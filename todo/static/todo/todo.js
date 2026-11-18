@@ -1,4 +1,4 @@
-// Saves task check marks and confirms todo list deletes on the Todo page.
+// Saves task check marks, updates list progress, and confirms todo list deletes on the Todo page.
 document.addEventListener("DOMContentLoaded", () => {
     setUpToggles();
     setUpDeleteConfirmation();
@@ -29,7 +29,18 @@ async function saveToggle(checkbox) {
         window.alert(error.message || "The task could not be updated.");
     } finally {
         checkbox.disabled = false;
+        updateProgress(checkbox.closest(".todo-list"));
     }
+}
+
+function updateProgress(list) {
+    const total = list.querySelectorAll(".todo-toggle").length;
+    const done = list.querySelectorAll(".todo-toggle:checked").length;
+    const percent = total ? Math.round((100 * done) / total) : 0;
+    const bar = list.querySelector(".todo-progress-bar");
+    list.querySelector(".todo-done-count").textContent = String(done);
+    bar.style.width = `${percent}%`;
+    bar.setAttribute("aria-valuenow", String(percent));
 }
 
 function csrfToken() {
