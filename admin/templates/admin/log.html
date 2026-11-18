@@ -1,14 +1,174 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static usage_format %}
 
-{% block title %}Log{% endblock %}
+{% block title %}Usage Log{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=20261117b">
+{% endblock extra_head %}
 
 {% block content %}
-<main class="container">
-	<h1>Usage Log</h1>
-	<div id="usage-log" data-url="{% url 'admin_tools:log_entries' %}" aria-live="polite">
-		{% include "admin/_usage_list.html" %}
+<main class="container dev-page">
+	<header class="dev-page-header">
+		<h1>Usage Log</h1>
+		<p class="dev-page-intro">Questions answered by the assistant for signed-in accounts and guests.</p>
+	</header>
+	<div class="page-toolbar">
+		{% include "admin/_page_toolbar.html#range-picker" with label="Time range" param="range" current=usage_log.window %}
+		<a class="btn btn-sm btn-outline-secondary" href="{% url 'admin_tools:log_export' %}?range={{ usage_log.window.key }}">
+			<i class="bi bi-download" aria-hidden="true"></i> Download CSV
+		</a>
+	</div>
+	<div class="usage-log-toolbar">
+		<div class="usage-log-filter">
+			<label for="usage-log-filter">Filter tables by account</label>
+			<input id="usage-log-filter" class="form-control" type="search" placeholder="Username or guest" autocomplete="off">
+		</div>
+		{% include "admin/_page_toolbar.html#refresh-status" with time_id="usage-log-updated" %}
+	</div>
+	<div id="usage-log-error" class="alert alert-warning" role="alert" hidden>
+		The log could not be refreshed. It will try again in a few seconds.
+	</div>
+	<div id="usage-log" data-url="{% url 'admin_tools:log_entries' %}?range={{ usage_log.window.key }}">
+		{% partialdef usage-log inline %}
+		{% if usage_log.is_empty %}
+		<p class="dev-empty-state">
+			{% if usage_log.window.length %}No questions were answered in the {{ usage_log.window.label|lower }}.{% else %}No questions have been answered yet.{% endif %}
+		</p>
+		{% else %}
+		{% with overview=usage_log.overview %}
+		<dl class="usage-overview" aria-label="Summary">
+			<div class="usage-stat">
+				<dt class="usage-stat-label">Questions answered</dt>
+				<dd class="usage-stat-value">{{ overview.query_count }}</dd>
+				<dd class="usage-stat-note">Across {{ overview.conversation_count }} conversation{{ overview.conversation_count|pluralize }}</dd>
+			</div>
+			<div class="usage-stat">
+				<dt class="usage-stat-label">Signed-in accounts</dt>
+				<dd class="usage-stat-value">{{ overview.account_count }}</dd>
+				<dd class="usage-stat-note">{{ overview.guest_query_count }} question{{ overview.guest_query_count|pluralize }} from guests</dd>
+			</div>
+			<div class="usage-stat">
+				<dt class="usage-stat-label">Average response time</dt>
+				<dd class="usage-stat-value">{{ overview.average_response_ms|seconds }}</dd>
+				<dd class="usage-stat-note">Slowest: {{ overview.slowest_response_ms|seconds }}</dd>
+			</div>
+			<div class="usage-stat">
+				<dt class="usage-stat-label">Answered without documents</dt>
+				<dd class="usage-stat-value">{{ overview.without_documents_count }}</dd>
+				<dd class="usage-stat-note">Document search was unavailable</dd>
+			</div>
+			<div class="usage-stat">
+				<dt class="usage-stat-label">Failed attempts</dt>
+				<dd class="usage-stat-value">{{ overview.failed_count }}</dd>
+				<dd class="usage-stat-note">The assistant could not answer</dd>
+			</div>
+		</dl>
+		{% endwith %}
+		<section class="dev-section" aria-labelledby="usage-accounts-title">
+			<h2 id="usage-accounts-title" class="dev-section-title">Accounts</h2>
+			<div class="table-responsive">
+				<table class="table usage-table" data-filter-table>
+					<thead>
+						<tr>
+							<th scope="col">Account</th>
+							<th scope="col" class="text-right">Questions</th>
+							<th scope="col" class="text-right">Conversations</th>
+							<th scope="col" class="text-right">Average response</th>
+							<th scope="col" class="text-right">Slowest response</th>
+							<th scope="col">First active</th>
+							<th scope="col">Last active</th>
+						</tr>
+					</thead>
+					<tbody>
+						{% with columns=7 %}
+						{% for account in usage_log.accounts %}
+						<tr data-account="{{ account.name|lower }}">
+							<td>
+								{% if account.is_guest %}
+								<span class="usage-account"><i class="bi bi-person-dash" aria-hidden="true"></i> Guests</span> <span class="text-muted">(not signed in)</span>
+								{% else %}
+								<span class="usage-account"><i class="bi bi-person" aria-hidden="true"></i> {{ account.name }}</span>
+								{% endif %}
+							</td>
+							<td class="text-right usage-number">{{ account.query_count }}</td>
+							<td class="text-right usage-number">{{ account.conversation_count }}</td>
+							<td class="text-right usage-number">{{ account.average_response_ms|seconds }}</td>
+							<td class="text-right usage-number">{{ account.slowest_response_ms|seconds }}</td>
+							<td class="usage-time"><time datetime="{{ account.first_active|date:'c' }}">{{ account.first_active|date:"M j, Y g:i A" }}</time></td>
+							<td class="usage-time"><time datetime="{{ account.last_active|date:'c' }}">{{ account.last_active|date:"M j, Y g:i A" }}</time></td>
+						</tr>
+						{% empty %}
+						{% partial empty-row %}
+						{% endfor %}
+						{% partial no-match-row %}
+						{% endwith %}
+					</tbody>
+				</table>
+			</div>
+		</section>
+		<section class="dev-section" aria-labelledby="usage-recent-title">
+			<div class="dev-section-header">
+				<h2 id="usage-recent-title" class="dev-section-title">Recent activity</h2>
+				{% if usage_log.is_recent_partial %}
+				<p class="usage-table-note">Showing the {{ usage_log.recent_queries|length }} most recent of {{ usage_log.overview.query_count }} questions. Download the CSV for all of them.</p>
+				{% endif %}
+			</div>
+			<div class="table-responsive usage-table-scroll">
+				<table class="table usage-table" data-filter-table>
+					<thead>
+						<tr>
+							<th scope="col">Time</th>
+							<th scope="col">Account</th>
+							<th scope="col" class="text-right">Conversation</th>
+							<th scope="col" class="text-right">Response time</th>
+							<th scope="col" class="text-right">Sources cited</th>
+							<th scope="col">Reference documents</th>
+						</tr>
+					</thead>
+					<tbody>
+						{% with columns=6 %}
+						{% for query in usage_log.recent_queries %}
+						{% with name=query.chat.owner_name %}
+						<tr data-account="{{ name|lower }}">
+							<td class="usage-time"><time datetime="{{ query.created_at|date:'c' }}">{{ query.created_at|date:"M j, Y g:i:s A" }}</time></td>
+							<td>{{ name }}</td>
+							<td class="text-right usage-number">#{{ query.chat_id }}</td>
+							<td class="text-right usage-number">{{ query.response_time_ms|seconds }}</td>
+							<td class="text-right usage-number">{{ query.citation_count }}</td>
+							<td>
+								{% if query.sources_unavailable %}
+								<span class="usage-status usage-status-warning"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Unavailable</span>
+								{% else %}
+								<span class="usage-status usage-status-ok"><i class="bi bi-check-circle" aria-hidden="true"></i> Used</span>
+								{% endif %}
+							</td>
+						</tr>
+						{% endwith %}
+						{% empty %}
+						{% partial empty-row %}
+						{% endfor %}
+						{% partial no-match-row %}
+						{% endwith %}
+					</tbody>
+				</table>
+			</div>
+		</section>
+		{% endif %}
+		{% endpartialdef %}
 	</div>
 </main>
-<script src="{% static 'js/log.js' %}?v=20261109" defer></script>
+<script src="{% static 'js/log.js' %}?v=20261117b" defer></script>
 {% endblock %}
+
+{% partialdef empty-row %}
+<tr>
+	<td colspan="{{ columns }}" class="text-muted">No questions were answered in this range.</td>
+</tr>
+{% endpartialdef %}
+
+{% partialdef no-match-row %}
+<tr data-filter-empty hidden>
+	<td colspan="{{ columns }}" class="text-muted">No accounts match this filter.</td>
+</tr>
+{% endpartialdef %}

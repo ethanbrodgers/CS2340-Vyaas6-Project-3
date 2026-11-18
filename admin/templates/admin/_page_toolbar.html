@@ -1,0 +1,18 @@
+{% partialdef range-picker %}
+<div class="btn-group range-picker" role="group" aria-label="{{ label }}">
+	{% for window in windows %}
+	{% if window.key == current.key %}
+	<a class="btn btn-sm btn-outline-secondary active" href="?{{ param }}={{ window.key }}" aria-current="page">{{ window.label }}</a>
+	{% else %}
+	<a class="btn btn-sm btn-outline-secondary" href="?{{ param }}={{ window.key }}">{{ window.label }}</a>
+	{% endif %}
+	{% endfor %}
+</div>
+{% endpartialdef %}
+
+{% partialdef refresh-status %}
+<p class="refresh-status">
+	<i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+	Last updated <time id="{{ time_id }}">{% now "g:i:s A" %}</time>
+</p>
+{% endpartialdef %}

@@ -84,6 +84,20 @@ class DiagnosticsServiceTests(TestCase):
         self.assertEqual(totals["average_generation_ms"], 10)
         self.assertEqual(totals["p95_total_ms"], 50)
 
+    def test_target_count_slowest_and_daily_percentile(self):
+        now = timezone.now()
+        for total in (100, 200, 300):
+            self.__record(now, total, QueryDiagnostic.Outcome.SUCCEEDED)
+        self.__record(now, None, QueryDiagnostic.Outcome.MODEL_FAILED)
+
+        snapshot = DiagnosticsService().snapshot(1, target_ms=200)
+
+        self.assertEqual(snapshot["totals"]["within_target_count"], 2)
+        self.assertEqual(snapshot["totals"]["completed_count"], 3)
+        self.assertEqual(snapshot["totals"]["max_total_ms"], 300)
+        self.assertEqual(snapshot["series"][0]["p95_total_ms"], 300)
+        self.assertIsNone(DiagnosticsService().snapshot(1)["totals"]["within_target_count"])
+
     def test_non_positive_day_count_raises(self):
         for days in (0, -3, True, 2.5, "2"):
             with self.subTest(days=days):

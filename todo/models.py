@@ -16,6 +16,15 @@ class TodoList(models.Model):
     class Meta:
         ordering = ["-created_at", "-id"]
 
+    def completed_count(self):
+        """Return how many tasks in the list are done, using prefetched items when present."""
+        return sum(1 for item in self.items.all() if item.complete)
+
+    def progress_percent(self):
+        """Return the share of done tasks as a whole-number percent."""
+        total = len(self.items.all())
+        return round(100 * self.completed_count() / total) if total else 0
+
 
 class TodoItem(models.Model):
     """One task in a todo list."""

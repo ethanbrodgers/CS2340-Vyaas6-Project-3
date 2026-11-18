@@ -7,6 +7,8 @@ from django.urls import reverse
 class Chat(models.Model):
     """A conversation owned by a user or an anonymous browser session."""
 
+    GUEST_NAME = "Guest"
+
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -17,6 +19,10 @@ class Chat(models.Model):
     session_key = models.CharField(max_length=40, blank=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    def owner_name(self):
+        """Return the owning account's username, or the guest label for anonymous chats."""
+        return self.user.get_username() if self.user_id else self.GUEST_NAME
 
     def get_history(self, limit=None):
         """Return this conversation's messages oldest first, keeping only the newest `limit`."""

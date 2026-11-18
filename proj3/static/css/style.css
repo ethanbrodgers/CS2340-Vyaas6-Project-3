@@ -673,12 +673,79 @@
     font-size: 2rem;
 }
 
-.todo-check-column {
-    width: 4rem;
+.todo-page {
+    max-width: 48rem;
+    padding-top: 2rem;
+    padding-bottom: 3rem;
+}
+
+.todo-page-header {
+    margin-bottom: 1.5rem;
+}
+
+.todo-page-intro {
+    margin: 0.25rem 0 0;
+    color: #555;
+}
+
+.todo-list {
+    border-color: #d8dce0;
+}
+
+.todo-list-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    background: #fff;
+    border-bottom: 0;
+}
+
+.todo-list-heading {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.todo-list-progress-text {
+    color: #6c757d;
+    font-size: 0.875rem;
+}
+
+.todo-delete-form {
+    flex-shrink: 0;
+    margin: 0;
+}
+
+.todo-progress {
+    height: 0.25rem;
+    border-radius: 0;
+}
+
+.todo-progress-bar {
+    transition: width 0.2s ease;
+}
+
+.todo-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-top: 0.875rem;
+    padding-bottom: 0.875rem;
+}
+
+.todo-item:hover {
+    background: #f8f9fa;
+}
+
+.todo-item-check {
+    min-width: 0;
+    flex: 1;
 }
 
 .todo-item-name {
     cursor: pointer;
+    overflow-wrap: anywhere;
 }
 
 .todo-item-complete .todo-item-name {
@@ -686,7 +753,25 @@
     color: #6c757d;
 }
 
+.todo-priority {
+    flex-shrink: 0;
+    color: #6c757d;
+    font-size: 0.875rem;
+    white-space: nowrap;
+}
+
 .todo-priority-high {
     color: #c82333;
     font-weight: 600;
+}
+
+.todo-item-complete .todo-priority {
+    color: #adb5bd;
+    font-weight: 400;
+}
+
+.todo-empty-icon {
+    display: block;
+    margin-bottom: 0.5rem;
+    font-size: 2rem;
 }

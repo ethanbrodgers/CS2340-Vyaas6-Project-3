@@ -1,33 +1,28 @@
-<section class="todo-list mb-4" aria-labelledby="todo-list-{{ todo_list.pk }}">
-	<div class="d-flex align-items-center justify-content-between">
-		<h2 id="todo-list-{{ todo_list.pk }}" class="h5 mb-0">{{ todo_list.title }}</h2>
+<section class="card todo-list mb-4" aria-labelledby="todo-list-{{ todo_list.pk }}">
+	<div class="card-header todo-list-header">
+		<div class="todo-list-heading">
+			<h2 id="todo-list-{{ todo_list.pk }}" class="h5 mb-1">{{ todo_list.title }}</h2>
+			<p class="todo-list-progress-text mb-0">
+				<span class="todo-done-count">{{ todo_list.completed_count }}</span>
+				of <span class="todo-total-count">{{ todo_list.items.all|length }}</span> done
+			</p>
+		</div>
 		<form method="post" action="{% url 'todo:delete_list' todo_list.pk %}" class="todo-delete-form"
 			data-confirm-message="Delete the list &quot;{{ todo_list.title }}&quot; and all of its tasks?">
 			{% csrf_token %}
-			<button type="submit" class="btn btn-link text-danger" aria-label="Delete {{ todo_list.title }}">
+			<button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Delete {{ todo_list.title }}">
 				<i class="bi bi-trash" aria-hidden="true"></i>
 			</button>
 		</form>
 	</div>
-	<table class="table table-sm mt-2">
-		<thead>
-			<tr>
-				<th scope="col" class="todo-check-column">Done</th>
-				<th scope="col">Task</th>
-				<th scope="col">Priority</th>
-			</tr>
-		</thead>
-		<tbody>
-			{% for item in todo_list.items.all %}
-			<tr class="todo-item{% if item.complete %} todo-item-complete{% endif %}">
-				<td>
-					<input type="checkbox" class="todo-toggle" id="todo-item-{{ item.pk }}"
-						data-url="{% url 'todo:toggle_item' item.pk %}"{% if item.complete %} checked{% endif %}>
-				</td>
-				<td><label for="todo-item-{{ item.pk }}" class="todo-item-name mb-0">{{ item.name }}</label></td>
-				<td class="todo-priority-{{ item.priority }}">{{ item.get_priority_display }}</td>
-			</tr>
-			{% endfor %}
-		</tbody>
-	</table>
+	<div class="progress todo-progress">
+		<div class="progress-bar bg-success todo-progress-bar" role="progressbar" aria-label="Tasks done"
+			aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ todo_list.progress_percent }}"
+			style="width: {{ todo_list.progress_percent }}%"></div>
+	</div>
+	<ul class="list-group list-group-flush">
+		{% for item in todo_list.items.all %}
+			{% include "todo/_todo_item.html" %}
+		{% endfor %}
+	</ul>
 </section>
