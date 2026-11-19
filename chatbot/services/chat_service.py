@@ -1,25 +1,21 @@
-# Manages chat conversations, grounds replies in reference documents, and stores the results.
+# Manages chat conversations, saves each reply, and records how long it took.
 import logging
 import threading
-import time
-from dataclasses import dataclass
 
 from django.contrib.auth import get_user_model
 from django.db import close_old_connections, transaction
 from django.utils import timezone
 
 from chatbot.errors import ChatNotFoundError, ChatValidationError
-from chatbot.interfaces.document_retriever_interface import (
-    DocumentRetrievalError,
-    DocumentRetrieverInterface,
-)
+from chatbot.interfaces.document_retriever_interface import DocumentRetrieverInterface
 from chatbot.models import Chat, ChatMessage, QueryDiagnostic
 from chatbot.services.chat_memory import ChatMemory
 from chatbot.services.chat_prompt_builder import ChatPromptBuilder
 from chatbot.services.citation_extractor import CitationExtractor
 from chatbot.services.query_diagnostics import QueryDiagnostics
-from chatbot.services.source_set import SourceSet
-from chatbot.services.vector_db_retriever import VectorDBRetriever
+from chatbot.services.question_classifier import QuestionClassifier
+from chatbot.services.reply_generator import ReplyGenerator
+from chatbot.services.reply_timer import ReplyTimer
 from proj3.interfaces.ai_model_interface import AIModelError, AIModelInterface
 from proj3.services.claude_ai_model import ClaudeAIModel
 from todo.services.todo_extractor import TodoExtractor
@@ -28,23 +24,10 @@ from todo.services.todo_service import TodoService
 logger = logging.getLogger(__name__)
 
 
-@dataclass(frozen=True)
-class _ChatAttempt:
-    """Timing for a reply that was produced and is ready to save."""
-
-    reply: ChatMessage
-    cited_sources: list
-    started_at: object
-    retrieval_ms: int
-    generation_ms: int
-    total_ms: int
-    outcome: str
-
-
 class ChatService:
-    """Coordinate conversation history, document search, and assistant responses."""
+    """Coordinate conversation ownership, saved history, and assistant replies."""
 
-    __MAX_MESSAGE_LENGTH = 4000
+    MAX_MESSAGE_LENGTH = 4000
     # Even, so the trimmed history always starts with a user turn.
     __MAX_HISTORY_MESSAGES = 20
 
@@ -54,25 +37,40 @@ class ChatService:
         retriever: DocumentRetrieverInterface | None = None,
         prompt_builder: ChatPromptBuilder | None = None,
         todo_service: TodoService | None = None,
+        classifier: QuestionClassifier | None = None,
     ):
         self.__ai_model = ai_model or ClaudeAIModel()
-        self.__retriever = retriever or VectorDBRetriever()
-        self.__prompt_builder = prompt_builder or ChatPromptBuilder()
+        self.__reply_generator = ReplyGenerator(
+            self.__ai_model, retriever, prompt_builder, classifier
+        )
         self.__todo_service = todo_service or TodoService(TodoExtractor(self.__ai_model))
 
     def send_message(self, message, conversation_id=None, user=None, session_key=""):
         """Save a user turn and return the assistant's saved, cited reply."""
         clean_message = self.__validate_message(message)
         chat = self.__get_chat(conversation_id, user, session_key)
-        attempt = self.__answer(chat, clean_message, user)
-        self.__save_exchange(chat, clean_message, attempt.reply, attempt.cited_sources)
-        self.__record_attempt(attempt)
-        self.__schedule_turn_processing(
-            user,
-            clean_message,
-            CitationExtractor.strip_markers(attempt.reply.content),
+        started_at = timezone.now()
+        generated = self.__generate_or_record_failure(chat, clean_message, user, started_at)
+        reply = self.__assistant_message(generated)
+        self.__save_exchange(chat, clean_message, reply, generated.cited_sources)
+        self.__record(
+            started_at, generated.timer, reply.response_time_ms, self.__outcome(generated)
         )
-        return attempt.reply
+        self.__schedule_turn_processing(
+            user, clean_message, CitationExtractor.strip_markers(reply.content)
+        )
+        return reply
+
+    @classmethod
+    def __validate_message(cls, message):
+        if not isinstance(message, str) or not message.strip():
+            raise ChatValidationError("Message must not be empty.")
+        clean_message = message.strip()
+        if len(clean_message) > cls.MAX_MESSAGE_LENGTH:
+            raise ChatValidationError(
+                f"Message exceeds the {cls.MAX_MESSAGE_LENGTH} character limit."
+            )
+        return clean_message
 
     def list_conversations(self, user):
         """Return the signed-in user's conversations with display titles."""
@@ -91,16 +89,6 @@ class ChatService:
     def delete_conversation(self, user, conversation_id):
         """Delete a conversation and its messages only when it belongs to the user."""
         self.__get_chat(conversation_id, user, "").delete()
-
-    def __validate_message(self, message):
-        if not isinstance(message, str) or not message.strip():
-            raise ChatValidationError("Message must not be empty.")
-        clean_message = message.strip()
-        if len(clean_message) > self.__MAX_MESSAGE_LENGTH:
-            raise ChatValidationError(
-                f"Message exceeds the {self.__MAX_MESSAGE_LENGTH} character limit."
-            )
-        return clean_message
 
     @staticmethod
     def __conversation_title(chat):
@@ -127,104 +115,40 @@ class ChatService:
             raise ChatValidationError("A browser session is required to start a chat.")
         return {"user": None, "session_key": session_key}
 
-    @staticmethod
-    def __search_text(chat, message):
-        # Follow-ups like "What if they deny me?" need the previous question to find anything.
-        # The new message goes first so it survives if the embedder cuts off long text.
-        previous = chat.get_latest_user_message()
-        return f"{message}\n{previous}" if previous else message
-
-    def __answer(self, chat, message, user):
-        started_at = timezone.now()
-        started = time.perf_counter()
-        source_set, retrieval_ms = self.__timed_sources(chat, message, user)
-        content, cited_sources, generation_ms = self.__reply_or_record_failure(
-            chat, message, source_set, started_at, retrieval_ms
-        )
-        total_ms = self.__milliseconds_since(started)
-        return _ChatAttempt(
-            reply=self.__assistant_message(content, total_ms, source_set),
-            cited_sources=cited_sources,
-            started_at=started_at,
-            retrieval_ms=retrieval_ms,
-            generation_ms=generation_ms,
-            total_ms=total_ms,
-            outcome=self.__outcome(source_set),
-        )
-
-    def __timed_sources(self, chat, message, user):
-        started = time.perf_counter()
-        source_set = self.__find_sources(self.__search_text(chat, message), user)
-        return source_set, self.__milliseconds_since(started)
-
-    def __reply_or_record_failure(
-        self, chat, message, source_set, started_at, retrieval_ms
-    ):
-        started = time.perf_counter()
+    def __generate_or_record_failure(self, chat, message, user, started_at):
+        timer = ReplyTimer()
+        history = chat.get_history(limit=self.__MAX_HISTORY_MESSAGES) if chat.pk else []
         try:
-            content, cited_sources = self.__generate_reply(chat, message, source_set)
+            return self.__reply_generator.generate(message, history, user, timer)
         except AIModelError:
-            self.__record(
-                started_at,
-                retrieval_ms,
-                self.__milliseconds_since(started),
-                None,
-                QueryDiagnostic.Outcome.MODEL_FAILED,
-            )
+            self.__record(started_at, timer, None, QueryDiagnostic.Outcome.MODEL_FAILED)
             raise
-        return content, cited_sources, self.__milliseconds_since(started)
 
     @staticmethod
-    def __assistant_message(content, total_ms, source_set):
+    def __assistant_message(generated):
         return ChatMessage(
             role=ChatMessage.Role.ASSISTANT,
-            content=content,
-            response_time_ms=total_ms,
-            sources_unavailable=not source_set.available,
+            content=generated.content,
+            response_time_ms=generated.timer.total_ms,
+            sources_unavailable=not generated.source_set.available,
+            question_type=generated.question_type,
         )
 
     @staticmethod
-    def __outcome(source_set):
-        if source_set.available:
+    def __outcome(generated):
+        if generated.source_set.available:
             return QueryDiagnostic.Outcome.SUCCEEDED
         return QueryDiagnostic.Outcome.RETRIEVAL_UNAVAILABLE
 
     @staticmethod
-    def __record(started_at, retrieval_ms, generation_ms, total_ms, outcome):
+    def __record(started_at, timer, total_ms, outcome):
         QueryDiagnostics().record(
-            started_at, retrieval_ms, generation_ms, total_ms, outcome
+            started_at,
+            timer.milliseconds(ReplyTimer.RETRIEVAL),
+            timer.milliseconds(ReplyTimer.GENERATION),
+            total_ms,
+            outcome,
         )
-
-    def __record_attempt(self, attempt):
-        self.__record(
-            attempt.started_at,
-            attempt.retrieval_ms,
-            attempt.generation_ms,
-            attempt.total_ms,
-            attempt.outcome,
-        )
-
-    @staticmethod
-    def __milliseconds_since(started):
-        return round((time.perf_counter() - started) * 1000)
-
-    def __find_sources(self, search_text, user):
-        try:
-            return SourceSet(self.__retriever.retrieve(search_text, user))
-        except DocumentRetrievalError:
-            logger.warning("Answering without reference documents because search failed.")
-            return SourceSet.unavailable()
-
-    def __generate_reply(self, chat, message, source_set):
-        system_prompt = self.__prompt_builder.build(source_set)
-        messages = self.__messages_for_model(chat, message)
-        response = self.__ai_model.generate_response(system_prompt, messages)
-        if not isinstance(response, str):
-            raise AIModelError("The language model returned an unexpected response.")
-        content, cited_sources = CitationExtractor(source_set).extract(response)
-        if not content:
-            raise AIModelError("The language model returned an empty response.")
-        return content, cited_sources
 
     def __schedule_turn_processing(self, user, user_message, assistant_message):
         if not getattr(user, "is_authenticated", False):
@@ -259,18 +183,6 @@ class ChatService:
             task(*args)
         except Exception:
             logger.exception("Could not save %s for user %s.", task_name, user_id)
-
-    def __messages_for_model(self, chat, message):
-        history = chat.get_history(limit=self.__MAX_HISTORY_MESSAGES) if chat.pk else []
-        history = [self.__without_old_citations(turn) for turn in history]
-        return history + [{"role": ChatMessage.Role.USER, "content": message}]
-
-    @staticmethod
-    def __without_old_citations(turn):
-        # Old [n] markers refer to earlier sources and would clash with this message's numbering.
-        if turn["role"] != ChatMessage.Role.ASSISTANT:
-            return turn
-        return {"role": turn["role"], "content": CitationExtractor.strip_markers(turn["content"])}
 
     @staticmethod
     def __save_exchange(chat, message, reply, cited_sources):

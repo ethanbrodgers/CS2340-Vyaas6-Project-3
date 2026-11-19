@@ -8,8 +8,7 @@ from django.utils import timezone
 
 from admin.services.diagnostics_service import DiagnosticsService
 from chatbot.models import QueryDiagnostic
-from chatbot.services.chat_service import ChatService
-from chatbot.tests.support import FakeAIModel, FakeRetriever
+from chatbot.tests.support import FakeAIModel, FakeRetriever, make_chat_service
 
 
 class DiagnosticsServiceTests(TestCase):
@@ -19,7 +18,7 @@ class DiagnosticsServiceTests(TestCase):
         )
         phrase = "private shelter question"
         with patch("chatbot.services.chat_service.threading.Thread"):
-            ChatService(FakeAIModel(), FakeRetriever()).send_message(phrase, user=user)
+            make_chat_service(FakeAIModel(), FakeRetriever()).send_message(phrase, user=user)
 
         snapshot = DiagnosticsService().snapshot(3)
 

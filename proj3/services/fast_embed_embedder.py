@@ -1,4 +1,5 @@
 import logging
+import threading
 
 import numpy as np
 from django.conf import settings
@@ -14,15 +15,19 @@ class FastEmbedEmbedder(EmbedderInterface):
     __MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
     __DIMENSIONS = 384
     __shared = None
+    __shared_lock = threading.Lock()
 
     def __init__(self, model):
         self.__model = model
 
     @classmethod
     def get_shared(cls):
-        """Return the process-wide embedder, loading the model once."""
-        if cls.__shared is None:
-            cls.__shared = cls(cls.__load_model())
+        """Return the process-wide embedder, loading the model once even across threads."""
+        if cls.__shared is not None:
+            return cls.__shared
+        with cls.__shared_lock:
+            if cls.__shared is None:
+                cls.__shared = cls(cls.__load_model())
         return cls.__shared
 
     @classmethod

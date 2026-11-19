@@ -206,10 +206,14 @@ class ChatAPISourceTests(TestCase):
         self.client.force_login(user)
 
     @patch("chatbot.services.chat_service.threading.Thread")
-    @patch("chatbot.services.chat_service.VectorDBRetriever", FailingRetriever)
+    @patch("chatbot.services.reply_generator.VectorDBRetriever", FailingRetriever)
+    @patch("chatbot.services.question_classifier.ClaudeAIModel")
     @patch("chatbot.services.chat_service.ClaudeAIModel")
-    def test_search_failure_returns_answer_with_warning(self, model_class, thread_cls):
+    def test_search_failure_returns_answer_with_warning(
+        self, model_class, classifier_model_class, thread_cls
+    ):
         model_class.return_value = FakeAIModel("Here is general guidance.")
+        classifier_model_class.return_value = FakeAIModel("explanation")
 
         response = self.client.post(
             reverse("chatbot:chat"),

@@ -11,6 +11,7 @@ class FragmentIndex:
     """All fragment vectors as one in-memory table, rebuilt when the stored fragments change."""
 
     __shared = None
+    __shared_lock = threading.Lock()
 
     def __init__(self):
         self.__lock = threading.Lock()
@@ -19,9 +20,12 @@ class FragmentIndex:
 
     @classmethod
     def get_shared(cls):
-        """Return the process-wide index."""
-        if cls.__shared is None:
-            cls.__shared = cls()
+        """Return the process-wide index, creating only one even when threads ask at once."""
+        if cls.__shared is not None:
+            return cls.__shared
+        with cls.__shared_lock:
+            if cls.__shared is None:
+                cls.__shared = cls()
         return cls.__shared
 
     def invalidate(self):

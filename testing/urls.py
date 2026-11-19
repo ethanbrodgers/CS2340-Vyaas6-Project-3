@@ -6,6 +6,7 @@ app_name = "testing"
 
 urlpatterns = [
     path("", views.test_base, name="base"),
-    path("edit/", views.edit_page, name="edit"),
-    path("run/", views.run_page, name="run"),
+    path("api/tests/", views.tests_api, name="tests_api"),
+    path("api/tests/<int:test_id>/", views.test_api, name="test_api"),
+    path("api/run/", views.run_api, name="run_api"),
 ]

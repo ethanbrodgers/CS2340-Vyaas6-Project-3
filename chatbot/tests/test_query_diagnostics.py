@@ -3,14 +3,18 @@ from django.test import TestCase
 
 from chatbot.errors import ChatNotFoundError, ChatValidationError
 from chatbot.models import Chat, ChatMessage, QueryDiagnostic
-from chatbot.services.chat_service import ChatService
-from chatbot.tests.support import FakeAIModel, FakeRetriever, FailingRetriever
+from chatbot.tests.support import (
+    FailingRetriever,
+    FakeAIModel,
+    FakeRetriever,
+    make_chat_service,
+)
 from proj3.interfaces.ai_model_interface import AIModelError
 
 
 class QueryDiagnosticsRecordingTests(TestCase):
     def test_saved_reply_records_success_and_response_time(self):
-        reply = ChatService(FakeAIModel(), FakeRetriever()).send_message(
+        reply = make_chat_service(FakeAIModel(), FakeRetriever()).send_message(
             "Where can I stay?", session_key="browser"
         )
 
@@ -25,7 +29,7 @@ class QueryDiagnosticsRecordingTests(TestCase):
         model.generate_response = self.__raise_provider_error
 
         with self.assertRaises(AIModelError):
-            ChatService(model).send_message("Hello", session_key="browser")
+            make_chat_service(model).send_message("Hello", session_key="browser")
 
         diagnostic = QueryDiagnostic.objects.get()
         self.assertEqual(diagnostic.outcome, QueryDiagnostic.Outcome.MODEL_FAILED)
@@ -36,7 +40,7 @@ class QueryDiagnosticsRecordingTests(TestCase):
         self.assertEqual(ChatMessage.objects.count(), 0)
 
     def test_search_failure_records_unavailable_and_saves_reply(self):
-        reply = ChatService(FakeAIModel(), FailingRetriever()).send_message(
+        reply = make_chat_service(FakeAIModel(), FailingRetriever()).send_message(
             "Help", session_key="browser"
         )
 
@@ -48,7 +52,7 @@ class QueryDiagnosticsRecordingTests(TestCase):
 
     def test_empty_message_writes_no_diagnostic_row(self):
         with self.assertRaises(ChatValidationError):
-            ChatService(FakeAIModel()).send_message("  ", session_key="browser")
+            make_chat_service(FakeAIModel()).send_message("  ", session_key="browser")
 
         self.assertEqual(QueryDiagnostic.objects.count(), 0)
         self.assertEqual(Chat.objects.count(), 0)
@@ -57,7 +61,7 @@ class QueryDiagnosticsRecordingTests(TestCase):
         chat = Chat.objects.create(session_key="other")
 
         with self.assertRaises(ChatNotFoundError):
-            ChatService(FakeAIModel()).send_message(
+            make_chat_service(FakeAIModel()).send_message(
                 "Hello", conversation_id=chat.pk, session_key="browser"
             )
 

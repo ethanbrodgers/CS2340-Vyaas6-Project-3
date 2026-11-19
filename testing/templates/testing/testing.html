@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Testing{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=20261119-3">
+{% endblock extra_head %}
+
+{% block content %}
+<main
+	id="testing-page"
+	class="container dev-page"
+	data-tests-url="{% url 'testing:tests_api' %}"
+	data-test-url="{% url 'testing:test_api' 0 %}"
+	data-run-url="{% url 'testing:run_api' %}"
+>
+	<header class="dev-page-header">
+		<h1>Testing</h1>
+		<p class="dev-page-intro">Questions for the chatbot and the answers it should give. Run tests to score how closely the chatbot's answers match. Every Administrator and Developer shares this list.</p>
+	</header>
+	{% csrf_token %}
+	<p id="test-page-error" class="alert alert-danger" role="alert" hidden></p>
+	<section class="dev-section" aria-labelledby="tests-title">
+		{% include "testing/_test_toolbar.html" %}
+		{% include "testing/_run_summary.html" %}
+		{% include "testing/_test_table.html" %}
+	</section>
+	{% include "testing/_test_form_dialog.html" %}
+	{% include "_confirm_dialog.html" with dialog_title="Delete test" confirm_label="Delete" %}
+</main>
+<script src="{% static 'testing/testing.js' %}?v=20261119-3" defer></script>
+{% endblock %}
