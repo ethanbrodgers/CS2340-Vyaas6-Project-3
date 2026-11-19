@@ -1,7 +1,8 @@
-# Verifies the system prompt built for each kind of search result.
+# Verifies the system prompt built for each kind of search result and question type.
 from django.test import SimpleTestCase
 
 from chatbot.services.chat_prompt_builder import ChatPromptBuilder
+from chatbot.services.question_type import QuestionType
 from chatbot.services.source_set import SourceSet
 from chatbot.tests.support import stub_fragment as fragment
 
@@ -10,7 +11,7 @@ class ChatPromptBuilderTests(SimpleTestCase):
     def test_includes_numbered_sources_and_background(self):
         source_set = SourceSet([fragment(4, "Shelter is open."), fragment(5, "Quiet", memory=True)])
 
-        prompt = ChatPromptBuilder().build(source_set)
+        prompt = self.__build(source_set)
 
         self.assertIn('<source number="1">\nTitle: Doc 4\n\nShelter is open.\n</source>', prompt)
         self.assertIn("<background>\nQuiet\n</background>", prompt)
@@ -18,19 +19,67 @@ class ChatPromptBuilderTests(SimpleTestCase):
         self.assertIn("facts the user shared in earlier conversations", prompt)
 
     def test_says_when_nothing_matched(self):
-        prompt = ChatPromptBuilder().build(SourceSet([]))
+        prompt = self.__build(SourceSet([]))
 
         self.assertIn("No passages", prompt)
         self.assertNotIn("<source", prompt)
 
     def test_says_when_search_was_unavailable(self):
-        prompt = ChatPromptBuilder().build(SourceSet.unavailable())
+        prompt = self.__build(SourceSet.unavailable())
 
         self.assertIn("could not be searched", prompt)
 
     def test_always_starts_with_the_base_instructions(self):
-        prompt = ChatPromptBuilder().build(SourceSet([]))
+        prompt = self.__build(SourceSet([]))
 
         self.assertTrue(prompt.startswith("You help people think through relocation"))
         self.assertIn("do not use Markdown", prompt)
         self.assertIn("Do not retract or second-guess an earlier answer", prompt)
+
+    def test_longer_answers_need_an_explicit_request(self):
+        prompt = self.__build(SourceSet([]))
+
+        self.assertIn(
+            "write more only when the user explicitly asks for more detail or asks "
+            "you to write something",
+            prompt,
+        )
+        self.assertNotIn("genuinely needs it", prompt)
+        self.assertNotIn("MAXIMUM", prompt)
+
+    def test_unrelated_questions_restate_purpose_before_answering(self):
+        prompt = self.__build(SourceSet([]))
+
+        self.assertIn(
+            "first say in one sentence that you are here to help with relocation "
+            "after natural disasters, then give a brief answer",
+            prompt,
+        )
+
+    def test_short_answers_offer_more_detail(self):
+        for question_type in (QuestionType.GENERAL, QuestionType.FACTUAL):
+            prompt = self.__build(SourceSet([]), question_type)
+
+            self.assertIn("offering to go into more detail", prompt)
+
+    def test_adds_only_the_chosen_question_types_instructions(self):
+        for chosen in QuestionType:
+            prompt = self.__build(SourceSet([]), chosen)
+
+            self.assertIn(chosen.instructions, prompt)
+            for other in QuestionType:
+                if other != chosen:
+                    self.assertNotIn(other.instructions, prompt)
+
+    def test_question_type_instructions_come_before_the_sources(self):
+        source_set = SourceSet([fragment(4, "Shelter is open.")])
+
+        prompt = self.__build(source_set, QuestionType.FACTUAL)
+
+        self.assertLess(
+            prompt.index(QuestionType.FACTUAL.instructions), prompt.index("<source")
+        )
+
+    @staticmethod
+    def __build(source_set, question_type=QuestionType.GENERAL):
+        return ChatPromptBuilder().build(source_set, question_type)

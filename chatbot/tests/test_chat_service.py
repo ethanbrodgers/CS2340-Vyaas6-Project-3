@@ -6,11 +6,13 @@ from django.test import TestCase
 
 from chatbot.models import Chat, ChatMessage
 from chatbot.errors import ChatNotFoundError, ChatValidationError
-from chatbot.services.chat_service import ChatService
+from chatbot.services.question_type import QuestionType
 from chatbot.tests.support import (
     FailingRetriever,
     FakeAIModel,
     FakeRetriever,
+    fixed_classifier,
+    make_chat_service,
     save_document_with_fragments,
 )
 from proj3.interfaces.ai_model_interface import AIModelError
@@ -30,7 +32,7 @@ class ChatServiceTests(TestCase):
         )
         Chat.objects.create(user=other_user)
 
-        conversations = ChatService(FakeAIModel()).list_conversations(user)
+        conversations = make_chat_service(FakeAIModel()).list_conversations(user)
 
         self.assertEqual(conversations, [{"id": chat.pk, "title": "I need temporary housing."}])
 
@@ -44,7 +46,7 @@ class ChatServiceTests(TestCase):
             content="How can I help?",
         )
 
-        history = ChatService(FakeAIModel()).get_conversation_history(user, chat.pk)
+        history = make_chat_service(FakeAIModel()).get_conversation_history(user, chat.pk)
 
         self.assertEqual(
             history,
@@ -67,14 +69,14 @@ class ChatServiceTests(TestCase):
         chat = Chat.objects.create(user=other_user)
 
         with self.assertRaises(ChatNotFoundError):
-            ChatService(FakeAIModel()).get_conversation_history(user, chat.pk)
+            make_chat_service(FakeAIModel()).get_conversation_history(user, chat.pk)
 
     def test_deletes_owned_conversation_and_messages(self):
         user = get_user_model().objects.create_user(username="owner", password="password")
         chat = Chat.objects.create(user=user)
         ChatMessage.objects.create(chat=chat, role=ChatMessage.Role.USER, content="Hello")
 
-        ChatService(FakeAIModel()).delete_conversation(user, chat.pk)
+        make_chat_service(FakeAIModel()).delete_conversation(user, chat.pk)
 
         self.assertFalse(Chat.objects.filter(pk=chat.pk).exists())
         self.assertFalse(ChatMessage.objects.filter(chat_id=chat.pk).exists())
@@ -87,12 +89,12 @@ class ChatServiceTests(TestCase):
         chat = Chat.objects.create(user=other_user)
 
         with self.assertRaises(ChatNotFoundError):
-            ChatService(FakeAIModel()).delete_conversation(user, chat.pk)
+            make_chat_service(FakeAIModel()).delete_conversation(user, chat.pk)
         self.assertTrue(Chat.objects.filter(pk=chat.pk).exists())
 
     def test_saves_new_conversation_and_response(self):
         model = FakeAIModel()
-        reply = ChatService(model).send_message("  Where can I relocate?  ", session_key="browser")
+        reply = make_chat_service(model).send_message("  Where can I relocate?  ", session_key="browser")
 
         self.assertEqual(reply.content, "A practical response.")
         self.assertEqual(reply.chat.session_key, "browser")
@@ -107,7 +109,7 @@ class ChatServiceTests(TestCase):
 
     def test_follow_up_includes_prior_turns(self):
         model = FakeAIModel()
-        service = ChatService(model)
+        service = make_chat_service(model)
         first_reply = service.send_message("I need housing.", session_key="browser")
 
         service.send_message(
@@ -129,13 +131,13 @@ class ChatServiceTests(TestCase):
         chat = Chat.objects.create(session_key="first-browser")
 
         with self.assertRaises(ChatNotFoundError):
-            ChatService(FakeAIModel()).send_message(
+            make_chat_service(FakeAIModel()).send_message(
                 "Hello", conversation_id=chat.pk, session_key="other-browser"
             )
 
     def test_rejects_empty_message_without_saving(self):
         with self.assertRaises(ChatValidationError):
-            ChatService(FakeAIModel()).send_message("  ", session_key="browser")
+            make_chat_service(FakeAIModel()).send_message("  ", session_key="browser")
 
         self.assertEqual(Chat.objects.count(), 0)
 
@@ -144,14 +146,14 @@ class ChatServiceTests(TestCase):
         model.generate_response = self.__raise_provider_error
 
         with self.assertRaises(AIModelError):
-            ChatService(model).send_message("Hello", session_key="browser")
+            make_chat_service(model).send_message("Hello", session_key="browser")
 
         self.assertEqual(Chat.objects.count(), 0)
 
     @patch("chatbot.services.chat_service.threading.Thread")
     def test_signed_in_send_starts_memory_extraction(self, thread_cls):
         user = get_user_model().objects.create_user(username="owner", password="password")
-        reply = ChatService(FakeAIModel()).send_message(
+        reply = make_chat_service(FakeAIModel()).send_message(
             "  Flood water entered my house.  ",
             user=user,
         )
@@ -166,7 +168,7 @@ class ChatServiceTests(TestCase):
 
     @patch("chatbot.services.chat_service.threading.Thread")
     def test_guest_send_does_not_extract_memory(self, thread_cls):
-        ChatService(FakeAIModel()).send_message("Hello", session_key="browser")
+        make_chat_service(FakeAIModel()).send_message("Hello", session_key="browser")
 
         thread_cls.assert_not_called()
 
@@ -176,7 +178,7 @@ class ChatServiceTests(TestCase):
         model.generate_response = self.__raise_provider_error
 
         with self.assertRaises(AIModelError):
-            ChatService(model).send_message("Hello", user=self.__user("owner"))
+            make_chat_service(model).send_message("Hello", user=self.__user("owner"))
 
         thread_cls.assert_not_called()
 
@@ -189,7 +191,7 @@ class ChatServiceTests(TestCase):
         user = self.__user("owner")
 
         with self.assertLogs("chatbot.services.chat_service", level="ERROR") as logs:
-            ChatService(FakeAIModel())._ChatService__process_turn_in_background(
+            make_chat_service(FakeAIModel())._ChatService__process_turn_in_background(
                 user.pk,
                 "Hello",
                 "Reply",
@@ -201,11 +203,11 @@ class ChatServiceTests(TestCase):
 
     def test_rejects_anonymous_message_without_session(self):
         with self.assertRaises(ChatValidationError):
-            ChatService(FakeAIModel()).send_message("Hello", session_key="")
+            make_chat_service(FakeAIModel()).send_message("Hello", session_key="")
 
     def test_sends_only_recent_history_starting_with_user_turn(self):
         model = FakeAIModel()
-        service = ChatService(model)
+        service = make_chat_service(model)
         chat_id = service.send_message("Turn 0", session_key="browser").chat_id
         for turn in range(1, 12):
             service.send_message(f"Turn {turn}", conversation_id=chat_id, session_key="browser")
@@ -232,7 +234,7 @@ class ChatServiceSourceTests(TestCase):
     def test_sends_numbered_sources_to_the_model(self):
         model = FakeAIModel()
 
-        ChatService(model, self.retriever).send_message("Where can I stay?", session_key="b")
+        make_chat_service(model, self.retriever).send_message("Where can I stay?", session_key="b")
 
         system_prompt = model.calls[0][0]
         self.assertIn('<source number="1">\nTitle: Housing guide', system_prompt)
@@ -242,7 +244,7 @@ class ChatServiceSourceTests(TestCase):
     def test_saves_and_returns_only_valid_citations(self):
         model = FakeAIModel("Apply first [2]. Then wait [9].")
 
-        reply = ChatService(model, self.retriever).send_message("Help", session_key="b")
+        reply = make_chat_service(model, self.retriever).send_message("Help", session_key="b")
 
         self.assertEqual(reply.content, "Apply first [2]. Then wait.")
         self.assertEqual(
@@ -254,7 +256,7 @@ class ChatServiceSourceTests(TestCase):
     def test_no_matches_gives_no_sources_or_warning(self):
         model = FakeAIModel()
 
-        reply = ChatService(model, FakeRetriever()).send_message("Hello", session_key="b")
+        reply = make_chat_service(model, FakeRetriever()).send_message("Hello", session_key="b")
 
         self.assertIn("No passages", model.calls[0][0])
         self.assertEqual(reply.as_dict()["sources"], [])
@@ -263,7 +265,7 @@ class ChatServiceSourceTests(TestCase):
     def test_search_failure_still_answers_with_warning(self):
         model = FakeAIModel("General guidance [1].")
 
-        reply = ChatService(model, FailingRetriever()).send_message("Help", session_key="b")
+        reply = make_chat_service(model, FailingRetriever()).send_message("Help", session_key="b")
 
         self.assertEqual(reply.content, "General guidance.")
         self.assertTrue(reply.sources_unavailable)
@@ -272,13 +274,13 @@ class ChatServiceSourceTests(TestCase):
 
     def test_reply_of_only_invalid_markers_is_rejected(self):
         with self.assertRaises(AIModelError):
-            ChatService(FakeAIModel("[7]"), self.retriever).send_message("Hi", session_key="b")
+            make_chat_service(FakeAIModel("[7]"), self.retriever).send_message("Hi", session_key="b")
 
         self.assertEqual(Chat.objects.count(), 0)
 
     def test_history_sent_to_model_drops_old_citation_markers(self):
         model = FakeAIModel("Apply first [1].")
-        service = ChatService(model, self.retriever)
+        service = make_chat_service(model, self.retriever)
         chat_id = service.send_message("Help", session_key="b").chat_id
 
         service.send_message("More?", conversation_id=chat_id, session_key="b")
@@ -288,14 +290,14 @@ class ChatServiceSourceTests(TestCase):
     @patch("chatbot.services.chat_service.threading.Thread")
     def test_memory_extraction_gets_reply_without_citation_markers(self, thread_cls):
         user = get_user_model().objects.create_user(username="owner", password="password")
-        ChatService(FakeAIModel("Apply first [1]."), self.retriever).send_message("Help", user=user)
+        make_chat_service(FakeAIModel("Apply first [1]."), self.retriever).send_message("Help", user=user)
 
         self.assertEqual(thread_cls.call_args.kwargs["args"], (user.pk, "Help", "Apply first."))
 
     @patch("chatbot.services.chat_service.threading.Thread")
     def test_history_includes_saved_sources(self, thread_cls):
         user = get_user_model().objects.create_user(username="owner", password="password")
-        service = ChatService(FakeAIModel("Apply first [1]."), self.retriever)
+        service = make_chat_service(FakeAIModel("Apply first [1]."), self.retriever)
         chat_id = service.send_message("Help", user=user).chat_id
 
         history = service.get_conversation_history(user, chat_id)
@@ -303,7 +305,7 @@ class ChatServiceSourceTests(TestCase):
         self.assertEqual(history[1]["sources"][0]["title"], "Housing guide")
 
     def test_citation_keeps_title_after_document_is_deleted(self):
-        reply = ChatService(FakeAIModel("Apply [1]."), self.retriever).send_message(
+        reply = make_chat_service(FakeAIModel("Apply [1]."), self.retriever).send_message(
             "Help", session_key="b"
         )
 
@@ -314,13 +316,34 @@ class ChatServiceSourceTests(TestCase):
         )
 
     def test_follow_up_searches_with_new_and_previous_question(self):
-        service = ChatService(FakeAIModel(), self.retriever)
+        service = make_chat_service(FakeAIModel(), self.retriever)
         chat_id = service.send_message("I need housing.", session_key="b").chat_id
 
         service.send_message("What if they deny me?", conversation_id=chat_id, session_key="b")
 
         self.assertEqual(self.retriever.calls[0][0], "I need housing.")
         self.assertEqual(self.retriever.calls[1][0], "What if they deny me?\nI need housing.")
+
+    def test_saves_question_type_on_reply_only(self):
+        classifier = fixed_classifier(QuestionType.CREATIVE)
+        service = make_chat_service(FakeAIModel(), self.retriever, classifier=classifier)
+
+        reply = service.send_message("Write a letter to my landlord.", session_key="b")
+
+        reply.refresh_from_db()
+        self.assertEqual(reply.question_type, QuestionType.CREATIVE)
+        user_turn = reply.chat.messages.get(role=ChatMessage.Role.USER)
+        self.assertEqual(user_turn.question_type, "")
+        self.assertNotIn("question_type", reply.as_dict())
+
+    def test_follow_up_classifies_with_previous_question(self):
+        classifier = fixed_classifier()
+        service = make_chat_service(FakeAIModel(), self.retriever, classifier=classifier)
+        chat_id = service.send_message("Why was I denied?", session_key="b").chat_id
+
+        service.send_message("Make that a checklist.", conversation_id=chat_id, session_key="b")
+
+        self.assertEqual(classifier.calls[1], ("Make that a checklist.", "Why was I denied?"))
 
 
 class ChatModelTests(TestCase):

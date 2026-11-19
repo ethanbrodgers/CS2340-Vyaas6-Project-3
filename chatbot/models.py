@@ -3,6 +3,8 @@ from django.conf import settings
 from django.db import models
 from django.urls import reverse
 
+from chatbot.services.question_type import QuestionType
+
 
 class Chat(models.Model):
     """A conversation owned by a user or an anonymous browser session."""
@@ -65,6 +67,8 @@ class ChatMessage(models.Model):
     content = models.TextField()
     response_time_ms = models.PositiveIntegerField(null=True, blank=True)
     sources_unavailable = models.BooleanField(default=False)
+    # Set on assistant replies only; blank for user turns and replies saved before it existed.
+    question_type = models.CharField(max_length=32, choices=QuestionType.choices, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

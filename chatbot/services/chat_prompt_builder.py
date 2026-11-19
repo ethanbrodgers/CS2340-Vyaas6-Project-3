@@ -1,4 +1,4 @@
-# Builds the system prompt for each chat reply from the base instructions and retrieved sources.
+# Builds the system prompt for each chat reply from the base instructions, question type, and sources.
 
 
 class ChatPromptBuilder:
@@ -7,11 +7,13 @@ class ChatPromptBuilder:
     __BASE_PROMPT = (
         "You help people think through relocation after natural disasters. "
         "Give clear, practical, empathetic answers. Keep answers concise by "
-        "default; go into more detail only when the user asks for it or the "
-        "question genuinely needs it. If the user asks about something "
-        "unrelated to disasters or relocation, give a brief answer, then "
-        "gently remind them that you are here to help with disaster "
-        "relocation. Do not claim to know current conditions or official "
+        "default (2-3 sentences, plus any closing sentence the instructions "
+        "below ask for); write more only when the user explicitly asks for "
+        "more detail or asks you to write something, such as a letter or "
+        "checklist. If the user asks about something "
+        "unrelated to disasters or relocation, first say in one sentence "
+        "that you are here to help with relocation after natural disasters, "
+        "then give a brief answer. Do not claim to know current conditions or official "
         "instructions unless they are provided. For immediate danger, direct "
         "the user to local emergency services. The chat shows plain text, so "
         "do not use Markdown or other formatting: no asterisks for bold or "
@@ -53,10 +55,15 @@ class ChatPromptBuilder:
         "not based on the reference documents."
     )
 
-    def build(self, source_set):
-        """Return the full system prompt for a reply that uses these sources."""
+    def build(self, source_set, question_type):
+        """Return the full system prompt for this kind of question and these sources."""
         return "\n\n".join(
-            [self.__BASE_PROMPT, self.__EARLIER_REPLIES_NOTE, self.__source_section(source_set)]
+            [
+                self.__BASE_PROMPT,
+                question_type.instructions,
+                self.__EARLIER_REPLIES_NOTE,
+                self.__source_section(source_set),
+            ]
         )
 
     def __source_section(self, source_set):

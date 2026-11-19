@@ -1,6 +1,6 @@
 # Checks that the Claude model wrapper sends valid requests and handles config errors.
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from django.test import SimpleTestCase, override_settings
 
@@ -39,3 +39,16 @@ class ClaudeAIModelTests(SimpleTestCase):
         with self.assertLogs("proj3.services.claude_ai_model", level="ERROR"):
             with self.assertRaises(AIModelConfigurationError):
                 ClaudeAIModel()
+    @override_settings(ANTHROPIC_MODEL="test-model", ANTHROPIC_API_KEY="test-key")
+    def test_uses_default_timeout_and_sdk_retries(self):
+        with patch("anthropic.Anthropic") as client_class:
+            ClaudeAIModel()
+
+        client_class.assert_called_once_with(api_key="test-key", timeout=60)
+
+    @override_settings(ANTHROPIC_MODEL="test-model", ANTHROPIC_API_KEY="test-key")
+    def test_passes_shorter_timeout_and_retry_limit(self):
+        with patch("anthropic.Anthropic") as client_class:
+            ClaudeAIModel(timeout_seconds=10, max_retries=0)
+
+        client_class.assert_called_once_with(api_key="test-key", timeout=10, max_retries=0)

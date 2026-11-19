@@ -18,12 +18,15 @@ class ClaudeAIModel(AIModelInterface):
     # Reasoning counts toward max_tokens, so this leaves room for it; short replies stay short.
     __MAX_TOKENS = 16000
     __EFFORT = "low"
-    __TIMEOUT_SECONDS = 60
+    __DEFAULT_TIMEOUT_SECONDS = 60
 
-    def __init__(self, client=None, model_name=None):
+    def __init__(self, client=None, model_name=None, timeout_seconds=None, max_retries=None):
+        """Set up the client; pass a shorter timeout or fewer retries for quick side calls."""
         self.__model_name = model_name or settings.ANTHROPIC_MODEL
         if not self.__model_name:
             raise self.__configuration_error("ANTHROPIC_MODEL is not configured.")
+        self.__timeout_seconds = timeout_seconds or self.__DEFAULT_TIMEOUT_SECONDS
+        self.__max_retries = max_retries
         self.__client = client or self.__create_client()
 
     def generate_response(self, system_prompt, messages):
@@ -50,10 +53,10 @@ class ClaudeAIModel(AIModelInterface):
             raise self.__configuration_error(
                 "Install the anthropic package to use Claude."
             ) from error
-        return Anthropic(
-            api_key=settings.ANTHROPIC_API_KEY,
-            timeout=self.__TIMEOUT_SECONDS,
-        )
+        options = {"api_key": settings.ANTHROPIC_API_KEY, "timeout": self.__timeout_seconds}
+        if self.__max_retries is not None:
+            options["max_retries"] = self.__max_retries
+        return Anthropic(**options)
 
     @staticmethod
     def __configuration_error(message):

@@ -372,3 +372,62 @@
     position: relative;
     height: 16rem;
 }
+
+.test-table td {
+    vertical-align: middle;
+}
+
+.test-check-column {
+    width: 2.5rem;
+}
+
+.test-question-cell {
+    max-width: 28rem;
+    overflow-wrap: anywhere;
+}
+
+.test-score-cell {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.test-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+}
+
+@media (min-width: 768px) {
+    .test-row-actions {
+        flex-wrap: nowrap;
+    }
+}
+
+.test-result {
+    white-space: nowrap;
+}
+
+.test-result-passed {
+    color: #1e7e34;
+}
+
+.test-result-failed {
+    color: #b02a37;
+}
+
+.run-status,
+.run-summary {
+    margin-bottom: 0.75rem;
+}
+
+.test-table .test-details-row td {
+    padding-top: 0.25rem;
+    padding-bottom: 1rem;
+    border-top: 0;
+    background: #f8f9fa;
+}
+
+.test-multiline {
+    white-space: pre-line;
+}

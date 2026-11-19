@@ -156,6 +156,16 @@ MAILERS = {
 
 ANTHROPIC_API_KEY = os.environ.get('ANTHROPIC_API_KEY')
 ANTHROPIC_MODEL = os.environ.get('ANTHROPIC_MODEL')
+# The decision layer that picks a question type can use a faster model than the main replies.
+ANTHROPIC_CLASSIFIER_MODEL = os.environ.get('ANTHROPIC_CLASSIFIER_MODEL') or ANTHROPIC_MODEL
+
+# Stored chatbot tests pass when the answer's similarity to the ideal answer meets this value.
+TESTING_PASS_THRESHOLD = float(os.environ.get('TESTING_PASS_THRESHOLD') or '0.75')
+TESTING_MAX_PARALLEL = int(os.environ.get('TESTING_MAX_PARALLEL') or '4')
+if not 0 <= TESTING_PASS_THRESHOLD <= 1:
+    raise ImproperlyConfigured('TESTING_PASS_THRESHOLD must be between 0 and 1.')
+if TESTING_MAX_PARALLEL < 1:
+    raise ImproperlyConfigured('TESTING_MAX_PARALLEL must be at least 1.')
 
 # Responsiveness requirement checked on the Performance page.
 CHATBOT_RESPONSE_TARGET_MS = int(os.environ.get('CHATBOT_RESPONSE_TARGET_MS', '10000'))

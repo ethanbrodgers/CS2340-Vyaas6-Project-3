@@ -5,6 +5,9 @@ from chatbot.interfaces.document_retriever_interface import (
     DocumentRetrievalError,
     DocumentRetrieverInterface,
 )
+from chatbot.services.chat_service import ChatService
+from chatbot.services.question_classifier import QuestionClassifier
+from chatbot.services.question_type import QuestionType
 from documents.models import Fragment
 from documents.tests.support import save_text_document
 from proj3.interfaces.ai_model_interface import AIModelInterface
@@ -39,6 +42,29 @@ class FailingRetriever(DocumentRetrieverInterface):
 
     def retrieve(self, prompt, user):
         raise DocumentRetrievalError("Document search failed.")
+
+
+class RecordingClassifier(QuestionClassifier):
+    """Classify with a fixed label and record each (message, previous message) pair."""
+
+    def __init__(self, question_type=QuestionType.GENERAL):
+        super().__init__(FakeAIModel(question_type.value))
+        self.calls = []
+
+    def classify(self, message, previous_message=None):
+        self.calls.append((message, previous_message))
+        return super().classify(message, previous_message)
+
+
+def fixed_classifier(question_type=QuestionType.GENERAL):
+    """Return a real classifier whose model always answers with this type's label."""
+    return RecordingClassifier(question_type)
+
+
+def make_chat_service(ai_model=None, retriever=None, **kwargs):
+    """Return a ChatService with a fixed classifier, so tests never call the real model."""
+    kwargs.setdefault("classifier", fixed_classifier())
+    return ChatService(ai_model or FakeAIModel(), retriever, **kwargs)
 
 
 def save_fragment(document, content):
