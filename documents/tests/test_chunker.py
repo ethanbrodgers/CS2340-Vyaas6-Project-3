@@ -21,6 +21,23 @@ class DocumentChunkerTests(SimpleTestCase):
         self.assertEqual(len(first), 180)
         self.assertEqual(first[-30:], second[:30])
 
+    def test_passage_too_long_for_the_embedder_is_split_until_it_fits(self):
+        words = [f"w{index}" for index in range(180)]
+        fits = lambda text: len(text.split()) <= 51
+        chunks = DocumentChunker(fits).chunk("Title", " ".join(words))
+
+        self.assertEqual(len(chunks), 4)
+        self.assertTrue(all(fits(chunk.text_to_embed) for chunk in chunks))
+        self.assertEqual(" ".join(chunk.content for chunk in chunks).split(), words)
+
+    def test_without_a_limit_word_windows_are_unchanged(self):
+        words = " ".join(f"w{index}" for index in range(400))
+
+        self.assertEqual(
+            [chunk.content for chunk in DocumentChunker().chunk("Title", words)],
+            [chunk.content for chunk in DocumentChunker(lambda text: True).chunk("Title", words)],
+        )
+
     def test_paragraph_break_is_preferred_over_one_long_window(self):
         first = " ".join(f"a{index}" for index in range(100))
         second = " ".join(f"b{index}" for index in range(100))

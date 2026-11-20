@@ -22,13 +22,12 @@ class VectorDB:
     @classmethod
     def ingest_document(cls, document, embedder=None):
         """Replace this document's fragments with vectors for its text."""
-        chunks = DocumentChunker().chunk(document.title, document.text)
+        embedder = cls.__embedder(embedder)
+        chunks = DocumentChunker(embedder.fits).chunk(document.title, document.text)
         if not chunks:
             logger.error("Document %s has no text to ingest.", document.pk)
             raise ValueError("This document has no text to ingest.")
-        vectors = cls.__embedder(embedder).embed(
-            [chunk.text_to_embed for chunk in chunks]
-        )
+        vectors = embedder.embed([chunk.text_to_embed for chunk in chunks])
         cls.__replace_fragments(document, chunks, vectors)
 
     @classmethod

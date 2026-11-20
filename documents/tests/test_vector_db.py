@@ -66,6 +66,16 @@ class FakeEmbedder(EmbedderInterface):
         return any(word in lowered for word in ("stay", "housing", "shelter"))
 
 
+class WordLimitEmbedder(FakeEmbedder):
+    """Read only texts of up to max_words words, like a model with a token limit."""
+
+    def __init__(self, max_words):
+        self.max_words = max_words
+
+    def fits(self, text):
+        return len(text.split()) <= self.max_words
+
+
 class VectorDBTests(TestCase):
     def test_reingest_replaces_fragments(self):
         document = save_text_document("Shelter", "alpha alpha alpha")
@@ -79,6 +89,17 @@ class VectorDBTests(TestCase):
         stored = document.fragments.get().vectorization
         self.assertEqual(contents, ["beta beta beta"])
         self.assertEqual(len(stored), 384)
+
+    def test_ingest_keeps_every_fragment_within_the_embedders_limit(self):
+        document = save_text_document("Offices", " ".join(f"w{index}" for index in range(100)))
+        embedder = WordLimitEmbedder(max_words=26)
+
+        VectorDB.ingest_document(document, embedder=embedder)
+
+        contents = list(document.fragments.order_by("id").values_list("content", flat=True))
+        self.assertGreater(len(contents), 1)
+        self.assertTrue(all(embedder.fits(f"Offices\n\n{content}") for content in contents))
+        self.assertEqual(" ".join(contents).split(), [f"w{index}" for index in range(100)])
 
     def test_paraphrase_direction_outranks_unrelated_text(self):
         save_text_document("Shelter", "Temporary housing is open nearby.")

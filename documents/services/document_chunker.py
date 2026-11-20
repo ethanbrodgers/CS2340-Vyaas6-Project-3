@@ -15,11 +15,23 @@ class DocumentChunker:
     __WINDOW_WORDS = 180
     __OVERLAP_WORDS = 30
 
+    def __init__(self, fits=None):
+        # fits(text) says whether the embedder reads all of a passage; without it, word count alone decides.
+        self.__fits = fits or (lambda text: True)
+
     def chunk(self, title, text):
-        """Split a document into overlapping passages."""
+        """Split a document into overlapping passages, each short enough to be embedded whole."""
         paragraphs = self.__words_by_paragraph(text)
         windows = self.__windows(paragraphs)
-        return [self.__to_chunk(title, window) for window in windows]
+        return [chunk for window in windows for chunk in self.__fitted_chunks(title, window)]
+
+    def __fitted_chunks(self, title, words):
+        # Dense text such as addresses and phone numbers can pass the token limit within the word limit.
+        chunk = self.__to_chunk(title, words)
+        if len(words) <= 1 or self.__fits(chunk.text_to_embed):
+            return [chunk]
+        middle = len(words) // 2
+        return self.__fitted_chunks(title, words[:middle]) + self.__fitted_chunks(title, words[middle:])
 
     def __words_by_paragraph(self, text):
         return [paragraph.split() for paragraph in self.__paragraphs(text)]

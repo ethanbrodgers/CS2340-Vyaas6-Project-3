@@ -14,6 +14,8 @@ class FastEmbedEmbedder(EmbedderInterface):
 
     __MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
     __DIMENSIONS = 384
+    # The model reads at most this many tokens, counting its two marker tokens; the rest is ignored.
+    __MAX_TOKENS = 256
     __shared = None
     __shared_lock = threading.Lock()
 
@@ -54,6 +56,11 @@ class FastEmbedEmbedder(EmbedderInterface):
         vectors = self.__stacked_vectors(texts)
         self.__check_dimensions(vectors)
         return self.__normalize(vectors)
+
+    def fits(self, text):
+        """Return whether the model reads all of the text instead of cutting it off."""
+        # token_count stops counting at the model's limit, so reaching the limit means the text was cut.
+        return self.__model.token_count(text) < self.__MAX_TOKENS
 
     def __stacked_vectors(self, texts):
         rows = [

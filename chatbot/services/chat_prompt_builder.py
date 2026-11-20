@@ -39,9 +39,10 @@ class ChatPromptBuilder:
         "write [1][2] to cite more than one. Never cite a number that is not "
         "listed, and never cite <background> passages. Do not add your own list "
         "of sources at the end; the app shows one. If the passages do not cover "
-        "the question, say plainly that the reference documents don't cover it "
-        "before giving any general guidance, and don't cite anything for that "
-        "guidance."
+        "the question, say plainly that the parts of the reference documents "
+        "found for this question don't cover it (you only see some passages, so "
+        "never claim the documents as a whole lack something) before giving any "
+        "general guidance, and don't cite anything for that guidance."
     )
     __NO_MATCHES = (
         "No passages from the app's reference documents matched this message. "
