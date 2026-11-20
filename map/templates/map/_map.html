@@ -1,0 +1,16 @@
+<section class="map-content" aria-labelledby="map-title">
+	<h1 id="map-title">Map</h1>
+	<div class="chat-map-frame">
+		<div id="chat-map" class="chat-map" role="region" aria-label="Map of places in this chat"></div>
+		<div id="chat-map-loading" class="chat-map-loading" role="status" aria-live="polite" hidden>
+			<span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+			<span id="chat-map-loading-text"></span>
+		</div>
+	</div>
+	<p id="chat-map-status" class="chat-map-status" role="status" aria-live="polite"></p>
+	<ul id="chat-map-located" class="chat-map-list" aria-label="Places on the map"></ul>
+	<div id="chat-map-unplaced" hidden>
+		<h2 class="chat-map-list-heading">Could not be placed on the map</h2>
+		<ul id="chat-map-unplaced-list" class="chat-map-list"></ul>
+	</div>
+</section>

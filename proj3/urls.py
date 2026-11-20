@@ -29,4 +29,5 @@ urlpatterns = [
     path("todo/", include("todo.urls")),
     path("admin-tools/", include("admin.urls")),
     path("testing/", include("testing.urls")),
+    path("map/", include("map.urls")),
 ]

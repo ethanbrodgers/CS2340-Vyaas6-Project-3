@@ -66,6 +66,26 @@ class ReplyGeneratorTests(TestCase):
         with self.assertRaises(AIModelError):
             self.__generator(FakeAIModel("[9]")).generate("Hi", [], user=None)
 
+    def test_returns_place_names_separately_from_the_reply(self):
+        model = FakeAIModel('Apply in Raleigh [1].\n<places>["Raleigh, NC"]</places>')
+
+        reply = self.__generator(model).generate("Where do I apply?", [], user=None)
+
+        self.assertEqual(reply.content, "Apply in Raleigh [1].")
+        self.assertEqual(reply.place_names, ("Raleigh, NC",))
+        self.assertEqual([source.number for source in reply.cited_sources], [1])
+
+    def test_reply_without_place_list_has_no_place_names(self):
+        reply = self.__generator(FakeAIModel("Apply soon.")).generate("Hi", [], user=None)
+
+        self.assertEqual(reply.place_names, ())
+
+    def test_reply_of_only_a_place_list_raises(self):
+        with self.assertRaises(AIModelError):
+            self.__generator(FakeAIModel('<places>["Raleigh, NC"]</places>')).generate(
+                "Hi", [], user=None
+            )
+
     def __generator(self, model):
         return ReplyGenerator(model, self.retriever, classifier=self.classifier)
 

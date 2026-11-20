@@ -4,6 +4,10 @@
 
 {% block title %}Relocation Support Chat{% endblock %}
 
+{% block extra_head %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+{% endblock extra_head %}
+
 {% block content %}
 <main class="chat-page">
     <aside class="chat-sidebar" aria-labelledby="chat-list-title">
@@ -42,31 +46,12 @@
                 <p class="chat-message-content">Hi, I'm an AI assistant for practical relocation guidance after natural disasters. If you like, share your general area (not your street address), how many people need support, broad age ranges, and any accessibility or housing needs. Share only what you're comfortable sharing, and please don't include names or exact addresses.</p>
             </article>
         </div>
-        <form
-            id="chat-form"
-            class="chat-form"
-            data-api-url="{% url 'chatbot:chat' %}"
-            data-conversations-url="{% url 'chatbot:conversations' %}"
-        >
-            {% csrf_token %}
-            <label for="chat-input">Your message</label>
-            <textarea
-                id="chat-input"
-                name="message"
-                rows="3"
-                maxlength="4000"
-                required
-                placeholder="How can I help?"
-            ></textarea>
-            <div class="chat-form-footer">
-                <p id="chat-status" role="status" aria-live="polite"></p>
-                <button id="chat-submit" type="submit">Send</button>
-            </div>
-        </form>
+        {% include "chatbot/_chat_form.html" %}
     </section>
     <aside id="chat-map-panel" class="chat-map-panel" aria-label="Map section" hidden>
-        {% include "map/map.html" %}
+        {% include "map/_map.html" %}
     </aside>
 </main>
-<script src="{% static 'chatbot/chat.js' %}" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous" defer></script>
+<script src="{% static 'chatbot/chat.js' %}?v=20261119d" defer></script>
 {% endblock %}

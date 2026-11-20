@@ -80,6 +80,23 @@ class ChatPromptBuilderTests(SimpleTestCase):
             prompt.index(QuestionType.FACTUAL.instructions), prompt.index("<source")
         )
 
+    def test_every_question_type_ends_with_the_place_list_rules(self):
+        for question_type in QuestionType:
+            for source_set in (SourceSet([fragment(4, "Shelter is open.")]), SourceSet.unavailable()):
+                prompt = self.__build(source_set, question_type)
+
+                self.assertIn("<places>[", prompt)
+                self.assertIn("Write nothing after the tag", prompt)
+                self.assertGreater(prompt.index("<places>["), prompt.index(question_type.instructions))
+
+    def test_place_list_rules_exclude_broad_places_and_user_addresses(self):
+        prompt = self.__build(SourceSet([]))
+
+        self.assertIn("Do not list states or countries", prompt)
+        self.assertIn("any street address the user typed", prompt)
+        self.assertIn("List at most 5 places", prompt)
+        self.assertIn("never mention the tag, the list, or the map", prompt)
+
     @staticmethod
     def __build(source_set, question_type=QuestionType.GENERAL):
         return ChatPromptBuilder().build(source_set, question_type)
