@@ -9,3 +9,7 @@ class EmbedderInterface(ABC):
     @abstractmethod
     def embed(self, texts: list[str]) -> np.ndarray:
         """Return one normalized vector per text."""
+
+    def fits(self, text: str) -> bool:
+        """Return whether all of the text is read when embedded; providers with a length limit override this."""
+        return True

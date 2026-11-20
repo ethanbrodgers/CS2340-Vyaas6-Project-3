@@ -167,6 +167,9 @@ if not 0 <= TESTING_PASS_THRESHOLD <= 1:
 if TESTING_MAX_PARALLEL < 1:
     raise ImproperlyConfigured('TESTING_MAX_PARALLEL must be at least 1.')
 
+# Nominatim's usage policy requires each request to name the application sending it.
+MAP_GEOCODER_USER_AGENT = os.environ.get('MAP_GEOCODER_USER_AGENT') or 'Project3-Map/1.0'
+
 # Responsiveness requirement checked on the Performance page.
 CHATBOT_RESPONSE_TARGET_MS = int(os.environ.get('CHATBOT_RESPONSE_TARGET_MS', '10000'))
 CHATBOT_RESPONSE_TARGET_PERCENT = float(os.environ.get('CHATBOT_RESPONSE_TARGET_PERCENT', '95'))

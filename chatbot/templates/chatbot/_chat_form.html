@@ -1,0 +1,22 @@
+<form
+    id="chat-form"
+    class="chat-form"
+    data-api-url="{% url 'chatbot:chat' %}"
+    data-conversations-url="{% url 'chatbot:conversations' %}"
+    data-locations-url-template="{% url 'map:locations' 0 %}"
+>
+    {% csrf_token %}
+    <label for="chat-input">Your message</label>
+    <textarea
+        id="chat-input"
+        name="message"
+        rows="3"
+        maxlength="4000"
+        required
+        placeholder="How can I help?"
+    ></textarea>
+    <div class="chat-form-footer">
+        <p id="chat-status" role="status" aria-live="polite"></p>
+        <button id="chat-submit" type="submit">Send</button>
+    </div>
+</form>

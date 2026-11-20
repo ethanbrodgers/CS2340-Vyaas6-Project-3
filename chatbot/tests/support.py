@@ -10,6 +10,7 @@ from chatbot.services.question_classifier import QuestionClassifier
 from chatbot.services.question_type import QuestionType
 from documents.models import Fragment
 from documents.tests.support import save_text_document
+from map.services.chat_location_service import ChatLocationService
 from proj3.interfaces.ai_model_interface import AIModelInterface
 
 
@@ -61,9 +62,21 @@ def fixed_classifier(question_type=QuestionType.GENERAL):
     return RecordingClassifier(question_type)
 
 
+class RecordingLocationService(ChatLocationService):
+    """Save pending locations as usual, but record lookups instead of running them."""
+
+    def __init__(self):
+        super().__init__()
+        self.resolved_chat_ids = []
+
+    def resolve_pending(self, chat_id):
+        self.resolved_chat_ids.append(chat_id)
+
+
 def make_chat_service(ai_model=None, retriever=None, **kwargs):
-    """Return a ChatService with a fixed classifier, so tests never call the real model."""
+    """Return a ChatService that never calls the real model or starts a real location lookup."""
     kwargs.setdefault("classifier", fixed_classifier())
+    kwargs.setdefault("location_service", RecordingLocationService())
     return ChatService(ai_model or FakeAIModel(), retriever, **kwargs)
 
 

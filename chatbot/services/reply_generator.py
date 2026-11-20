@@ -9,6 +9,7 @@ from chatbot.interfaces.document_retriever_interface import (
 from chatbot.models import ChatMessage
 from chatbot.services.chat_prompt_builder import ChatPromptBuilder
 from chatbot.services.citation_extractor import CitationExtractor
+from chatbot.services.place_name_extractor import PlaceNameExtractor
 from chatbot.services.question_classifier import QuestionClassifier
 from chatbot.services.question_type import QuestionType
 from chatbot.services.reply_timer import ReplyTimer
@@ -28,6 +29,8 @@ class GeneratedReply:
     source_set: SourceSet
     question_type: QuestionType
     timer: ReplyTimer
+    # Places named in this turn, already removed from `content`.
+    place_names: tuple = ()
 
 
 class ReplyGenerator:
@@ -44,6 +47,7 @@ class ReplyGenerator:
         self.__retriever = retriever or VectorDBRetriever()
         self.__prompt_builder = prompt_builder or ChatPromptBuilder()
         self.__classifier = classifier or QuestionClassifier()
+        self.__place_extractor = PlaceNameExtractor()
 
     def generate(self, message, history, user, timer=None):
         """Return a GeneratedReply for the message, given earlier role/content turns.
@@ -57,10 +61,12 @@ class ReplyGenerator:
             source_set = self.__find_sources(self.__search_text(message, previous), user)
         with timer.timing(ReplyTimer.GENERATION):
             question_type = self.__classifier.classify(message, previous)
-            content, cited_sources = self.__write_reply(
+            content, cited_sources, place_names = self.__write_reply(
                 message, history, source_set, question_type
             )
-        return GeneratedReply(content, cited_sources, source_set, question_type, timer)
+        return GeneratedReply(
+            content, cited_sources, source_set, question_type, timer, tuple(place_names)
+        )
 
     @staticmethod
     def __previous_user_message(history):
@@ -89,10 +95,11 @@ class ReplyGenerator:
         )
         if not isinstance(response, str):
             raise AIModelError("The language model returned an unexpected response.")
-        content, cited_sources = CitationExtractor(source_set).extract(response)
+        visible, place_names = self.__place_extractor.extract(response)
+        content, cited_sources = CitationExtractor(source_set).extract(visible)
         if not content:
             raise AIModelError("The language model returned an empty response.")
-        return content, cited_sources
+        return content, cited_sources, place_names
 
     @classmethod
     def __messages_for_model(cls, message, history):

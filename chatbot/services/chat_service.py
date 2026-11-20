@@ -1,4 +1,4 @@
-# Manages chat conversations, saves each reply, and records how long it took.
+# Manages chat conversations, saves each reply and the places it names, and records how long it took.
 import logging
 import threading
 
@@ -16,6 +16,8 @@ from chatbot.services.query_diagnostics import QueryDiagnostics
 from chatbot.services.question_classifier import QuestionClassifier
 from chatbot.services.reply_generator import ReplyGenerator
 from chatbot.services.reply_timer import ReplyTimer
+from map.services.chat_location_service import ChatLocationService
+from map.services.location_resolver import LocationResolver
 from proj3.interfaces.ai_model_interface import AIModelError, AIModelInterface
 from proj3.services.claude_ai_model import ClaudeAIModel
 from todo.services.todo_extractor import TodoExtractor
@@ -38,12 +40,16 @@ class ChatService:
         prompt_builder: ChatPromptBuilder | None = None,
         todo_service: TodoService | None = None,
         classifier: QuestionClassifier | None = None,
+        location_service: ChatLocationService | None = None,
     ):
         self.__ai_model = ai_model or ClaudeAIModel()
         self.__reply_generator = ReplyGenerator(
             self.__ai_model, retriever, prompt_builder, classifier
         )
         self.__todo_service = todo_service or TodoService(TodoExtractor(self.__ai_model))
+        self.__location_service = location_service or ChatLocationService(
+            LocationResolver(self.__ai_model, retriever)
+        )
 
     def send_message(self, message, conversation_id=None, user=None, session_key=""):
         """Save a user turn and return the assistant's saved, cited reply."""
@@ -52,12 +58,14 @@ class ChatService:
         started_at = timezone.now()
         generated = self.__generate_or_record_failure(chat, clean_message, user, started_at)
         reply = self.__assistant_message(generated)
-        self.__save_exchange(chat, clean_message, reply, generated.cited_sources)
+        self.__save_exchange(
+            chat, clean_message, reply, generated, self.__place_names(generated, user)
+        )
         self.__record(
             started_at, generated.timer, reply.response_time_ms, self.__outcome(generated)
         )
         self.__schedule_turn_processing(
-            user, clean_message, CitationExtractor.strip_markers(reply.content)
+            user, chat.pk, clean_message, CitationExtractor.strip_markers(reply.content)
         )
         return reply
 
@@ -103,9 +111,15 @@ class ChatService:
         if conversation_id is None:
             return Chat(**owner)
         try:
-            return Chat.objects.get(pk=conversation_id, **owner)
+            return self.__find_chat(conversation_id, owner)
         except Chat.DoesNotExist as error:
             raise ChatNotFoundError from error
+
+    @staticmethod
+    def __find_chat(conversation_id, owner):
+        if owner["user"] is not None:
+            return Chat.get_owned(conversation_id, owner["user"])
+        return Chat.objects.get(pk=conversation_id, **owner)
 
     @staticmethod
     def __owner_fields(user, session_key):
@@ -150,19 +164,28 @@ class ChatService:
             outcome,
         )
 
-    def __schedule_turn_processing(self, user, user_message, assistant_message):
+    @staticmethod
+    def __place_names(generated, user):
+        # Only signed-in users can open the map, so guest turns save no locations.
+        return generated.place_names if getattr(user, "is_authenticated", False) else ()
+
+    def __schedule_turn_processing(self, user, chat_id, user_message, assistant_message):
         if not getattr(user, "is_authenticated", False):
             return
         thread = threading.Thread(
             target=self.__process_turn_in_background,
-            args=(user.pk, user_message, assistant_message),
+            args=(user.pk, chat_id, user_message, assistant_message),
             daemon=True,
         )
         thread.start()
 
-    def __process_turn_in_background(self, user_id, user_message, assistant_message):
+    def __process_turn_in_background(self, user_id, chat_id, user_message, assistant_message):
         close_old_connections()
         try:
+            # First, so map pins are not held up by memory and todo saving.
+            self.__run_logged(
+                "map locations", user_id, self.__location_service.resolve_pending, chat_id
+            )
             user = get_user_model().objects.get(pk=user_id)
             self.__run_logged(
                 "chat memory", user_id, ChatMemory.extract_memory,
@@ -184,13 +207,13 @@ class ChatService:
         except Exception:
             logger.exception("Could not save %s for user %s.", task_name, user_id)
 
-    @staticmethod
-    def __save_exchange(chat, message, reply, cited_sources):
+    def __save_exchange(self, chat, message, reply, generated, place_names):
         with transaction.atomic():
             chat.save()
             ChatMessage.objects.create(chat=chat, role=ChatMessage.Role.USER, content=message)
             reply.chat = chat
             reply.save()
-            reply.add_citations(cited_sources)
+            reply.add_citations(generated.cited_sources)
+            self.__location_service.add_pending(chat, reply, place_names)
             chat.save(update_fields=["updated_at"])
         return reply

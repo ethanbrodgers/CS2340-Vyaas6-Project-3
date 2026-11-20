@@ -1,4 +1,5 @@
 # Builds the system prompt for each chat reply from the base instructions, question type, and sources.
+from chatbot.services.place_name_extractor import PlaceNameExtractor
 
 
 class ChatPromptBuilder:
@@ -38,9 +39,10 @@ class ChatPromptBuilder:
         "write [1][2] to cite more than one. Never cite a number that is not "
         "listed, and never cite <background> passages. Do not add your own list "
         "of sources at the end; the app shows one. If the passages do not cover "
-        "the question, say plainly that the reference documents don't cover it "
-        "before giving any general guidance, and don't cite anything for that "
-        "guidance."
+        "the question, say plainly that the parts of the reference documents "
+        "found for this question don't cover it (you only see some passages, so "
+        "never claim the documents as a whole lack something) before giving any "
+        "general guidance, and don't cite anything for that guidance."
     )
     __NO_MATCHES = (
         "No passages from the app's reference documents matched this message. "
@@ -55,6 +57,23 @@ class ChatPromptBuilder:
         "not based on the reference documents."
     )
 
+    __PLACE_LIST_RULES = (
+        "The app shows a map of the places in this conversation. After your "
+        "answer, list each specific physical place named in the user's latest "
+        "message or in your reply, as the very last line, in exactly this form: "
+        '<places>["First place, City, ST", "Second place, City, ST"]</places> '
+        "The list inside the tag is a JSON list of strings. A place is an "
+        "institution's office or facility (for example, a named agency office "
+        "or Disaster Recovery Center), a city, a town, or a county. Include the "
+        "city and state in each name when known, so each name can be looked up "
+        "on its own. Do not list states or countries, agencies or programs in "
+        "general with no particular office, or any street address the user "
+        f"typed. List at most {PlaceNameExtractor.MAX_PLACES} places. When no "
+        "place qualifies, leave the tag out. Write nothing after the tag, and "
+        "never mention the tag, the list, or the map to the user; the app draws "
+        "the map on its own."
+    )
+
     def build(self, source_set, question_type):
         """Return the full system prompt for this kind of question and these sources."""
         return "\n\n".join(
@@ -63,6 +82,7 @@ class ChatPromptBuilder:
                 question_type.instructions,
                 self.__EARLIER_REPLIES_NOTE,
                 self.__source_section(source_set),
+                self.__PLACE_LIST_RULES,
             ]
         )
 

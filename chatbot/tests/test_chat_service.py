@@ -1,5 +1,5 @@
 # Verifies chat service behavior and conversation persistence.
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -11,10 +11,12 @@ from chatbot.tests.support import (
     FailingRetriever,
     FakeAIModel,
     FakeRetriever,
+    RecordingLocationService,
     fixed_classifier,
     make_chat_service,
     save_document_with_fragments,
 )
+from map.models import ChatLocation
 from proj3.interfaces.ai_model_interface import AIModelError
 
 
@@ -162,7 +164,7 @@ class ChatServiceTests(TestCase):
         self.assertTrue(thread_cls.call_args.kwargs["daemon"])
         self.assertEqual(
             thread_cls.call_args.kwargs["args"],
-            (user.pk, "Flood water entered my house.", reply.content),
+            (user.pk, reply.chat_id, "Flood water entered my house.", reply.content),
         )
         thread_cls.return_value.start.assert_called_once()
 
@@ -193,6 +195,7 @@ class ChatServiceTests(TestCase):
         with self.assertLogs("chatbot.services.chat_service", level="ERROR") as logs:
             make_chat_service(FakeAIModel())._ChatService__process_turn_in_background(
                 user.pk,
+                None,
                 "Hello",
                 "Reply",
             )
@@ -224,6 +227,77 @@ class ChatServiceTests(TestCase):
     @staticmethod
     def __raise_provider_error(system_prompt, messages):
         raise AIModelError("Provider unavailable.")
+
+class ChatServiceLocationTests(TestCase):
+    PLACE_REPLY = 'Apply in Raleigh.\n<places>["Raleigh, NC", "Asheville, NC"]</places>'
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="owner", password="password")
+        self.locations = RecordingLocationService()
+
+    @patch("chatbot.services.chat_service.threading.Thread")
+    def test_signed_in_reply_saves_its_places_as_pending(self, thread_cls):
+        reply = self.__send("Moving from Asheville to Raleigh.")
+
+        self.assertEqual(
+            list(ChatLocation.objects.values_list("name", "status", "message_id")),
+            [("Raleigh, NC", "pending", reply.pk), ("Asheville, NC", "pending", reply.pk)],
+        )
+
+    @patch("chatbot.services.chat_service.threading.Thread")
+    def test_place_list_never_reaches_saved_or_returned_text(self, thread_cls):
+        reply = self.__send("Moving from Asheville to Raleigh.")
+
+        self.assertEqual(reply.content, "Apply in Raleigh.")
+        self.assertNotIn("<places>", "".join(ChatMessage.objects.values_list("content", flat=True)))
+        self.assertEqual(thread_cls.call_args.kwargs["args"][3], "Apply in Raleigh.")
+
+    @patch("chatbot.services.chat_service.threading.Thread")
+    def test_place_named_twice_is_stored_once(self, thread_cls):
+        reply = self.__send("Moving from Asheville to Raleigh.")
+        self.__send("Tell me more.", conversation_id=reply.chat_id)
+
+        self.assertEqual(ChatLocation.objects.filter(chat_id=reply.chat_id).count(), 2)
+
+    @patch("chatbot.services.chat_service.threading.Thread")
+    def test_guest_reply_saves_no_places(self, thread_cls):
+        make_chat_service(
+            FakeAIModel(self.PLACE_REPLY), location_service=self.locations
+        ).send_message("Moving to Raleigh.", session_key="browser")
+
+        self.assertEqual(ChatLocation.objects.count(), 0)
+
+    @patch("chatbot.services.chat_service.close_old_connections")
+    def test_background_step_looks_up_locations_before_memory(self, close_connections):
+        order = []
+        self.locations.resolve_pending = lambda chat_id: order.append(("locations", chat_id))
+        service = make_chat_service(FakeAIModel(), location_service=self.locations)
+
+        with patch(
+            "chatbot.services.chat_service.ChatMemory.extract_memory",
+            side_effect=lambda *args: order.append(("memory",)),
+        ):
+            service._ChatService__process_turn_in_background(self.user.pk, 7, "Hello", "Reply")
+
+        self.assertEqual(order[:2], [("locations", 7), ("memory",)])
+
+    @patch("chatbot.services.chat_service.close_old_connections")
+    def test_location_lookup_failure_is_logged_and_memory_still_runs(self, close_connections):
+        self.locations.resolve_pending = Mock(side_effect=RuntimeError("boom"))
+        service = make_chat_service(FakeAIModel(), location_service=self.locations)
+
+        with patch("chatbot.services.chat_service.ChatMemory.extract_memory") as extract_memory:
+            with self.assertLogs("chatbot.services.chat_service", level="ERROR") as logs:
+                service._ChatService__process_turn_in_background(self.user.pk, 7, "Hello", "Reply")
+
+        self.assertTrue(any("Could not save map locations" in line for line in logs.output))
+        extract_memory.assert_called_once()
+
+    def __send(self, message, conversation_id=None):
+        return make_chat_service(
+            FakeAIModel(self.PLACE_REPLY), location_service=self.locations
+        ).send_message(message, conversation_id=conversation_id, user=self.user)
+
 
 class ChatServiceSourceTests(TestCase):
     def setUp(self):
@@ -290,9 +364,13 @@ class ChatServiceSourceTests(TestCase):
     @patch("chatbot.services.chat_service.threading.Thread")
     def test_memory_extraction_gets_reply_without_citation_markers(self, thread_cls):
         user = get_user_model().objects.create_user(username="owner", password="password")
-        make_chat_service(FakeAIModel("Apply first [1]."), self.retriever).send_message("Help", user=user)
+        reply = make_chat_service(FakeAIModel("Apply first [1]."), self.retriever).send_message(
+            "Help", user=user
+        )
 
-        self.assertEqual(thread_cls.call_args.kwargs["args"], (user.pk, "Help", "Apply first."))
+        self.assertEqual(
+            thread_cls.call_args.kwargs["args"], (user.pk, reply.chat_id, "Help", "Apply first.")
+        )
 
     @patch("chatbot.services.chat_service.threading.Thread")
     def test_history_includes_saved_sources(self, thread_cls):

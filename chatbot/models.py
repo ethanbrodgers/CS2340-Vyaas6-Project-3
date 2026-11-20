@@ -22,6 +22,13 @@ class Chat(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    @classmethod
+    def get_owned(cls, conversation_id, user):
+        """Return the signed-in user's conversation, raising Chat.DoesNotExist for any other."""
+        if not getattr(user, "is_authenticated", False):
+            raise cls.DoesNotExist("Only signed-in users own conversations.")
+        return cls.objects.get(pk=conversation_id, user=user)
+
     def owner_name(self):
         """Return the owning account's username, or the guest label for anonymous chats."""
         return self.user.get_username() if self.user_id else self.GUEST_NAME

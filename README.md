@@ -51,6 +51,27 @@ Each message (in `/api/chat/` and in `/api/conversations/<id>/`) has `role`, `co
 
 `/documents/<id>/view/` redirects to the page for a cited document. It returns 404 for missing documents and chat memories. Text documents redirect to `/documents/<id>/text/`, which shows the document's full text.
 
+## Chat map
+
+The chat page's "Enable map" button shows a map with a pin for each place named in the open conversation. While writing a reply, the assistant also lists the places it and the user named; the app removes that list before saving or showing the reply, so `/api/chat/` is unchanged. After the reply is sent, a background step searches the reference documents for each place and asks the model for any address or coordinates the documents state. Addresses are turned into coordinates with [OpenStreetMap Nominatim](https://nominatim.org/) (free, no API key, limited to one request per second). A place the documents give no location for is looked up by name and its pin is labeled approximate.
+
+`GET /map/conversations/<id>/locations/` returns the signed-in user's places for one conversation:
+
+- `{"conversation_id", "pending", "locations": [{"name", "status", "address", "latitude", "longitude", "approximate"}]}`
+- `status` is `pending`, `located`, `not_found`, or `failed`. `pending` is `true` while any lookup is still running; the chat page checks again every 2 seconds until it is `false`.
+- It returns 401 when signed out and 404 for a missing conversation or one owned by another user.
+
+Each located place has links that open it in Google Maps, Apple Maps, or OpenStreetMap in a new tab. The logos come from [Simple Icons](https://simpleicons.org/) on the jsDelivr CDN.
+
+Pins come from the reference documents only when a document states the place's address. To give the assistant addresses to work with, add these on the Database page as web links:
+
+- `https://www.hud.gov/contactus/local` (HUD field offices in every state)
+- Announcements of Disaster Recovery Centers that are open now, such as `https://www.tpr.org/news/2026-11-11/san-antonio-and-kerrville-open-fema-disaster-recovery-centers-for-texans-hit-by-summer-storms`. These centers are temporary, so delete the document once its centers close.
+
+fema.gov and rd.usda.gov refuse the app's downloader. To use one of their pages, save it as a PDF in your browser and use PDF upload.
+
+Optional setting: `MAP_GEOCODER_USER_AGENT` names the app in each Nominatim request, as its usage policy requires. It defaults to `Project3-Map/1.0`. On PythonAnywhere, free accounts can only reach an approved list of sites; if `nominatim.openstreetmap.org` is blocked there, places are listed as not placed on the map.
+
 ## Reference documents
 
 The chatbot searches the documents loaded into the database before every reply. After setup and migrations, load the text files in `ragdocstxt/`:
