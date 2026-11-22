@@ -55,7 +55,7 @@ class TestingApiTests(TestCase):
         self.assertEqual(created.status_code, 201)
         self.client.force_login(create_user("admin", UserProfile.ADMINISTRATOR))
         listed = self.client.get(reverse("testing:tests_api")).json()["tests"]
-        self.assertEqual(listed, [{"id": created.json()["test"]["id"], **VALID}])
+        self.assertEqual(listed, [{"id": created.json()["test"]["id"], **VALID, "created_by": "dev"}])
 
     def test_updates_and_deletes_a_test(self):
         test = save_chat_test("Old")

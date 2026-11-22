@@ -7,6 +7,7 @@ class ChatTest(models.Model):
     """A question for the chatbot and the answer a person expects it to give."""
 
     MAX_NAME_LENGTH = 120
+    UNKNOWN_AUTHOR = "Unknown"
 
     name = models.CharField(max_length=MAX_NAME_LENGTH)
     question = models.TextField()
@@ -25,11 +26,16 @@ class ChatTest(models.Model):
     class Meta:
         ordering = ["name", "id"]
 
+    def author_name(self):
+        """Return the creator's username, or a placeholder when the account no longer exists."""
+        return self.created_by.get_username() if self.created_by_id else self.UNKNOWN_AUTHOR
+
     def as_dict(self):
-        """Return the test's ID, name, question, and ideal answer for the Testing pages."""
+        """Return the test's ID, name, question, ideal answer, and author for the Testing page."""
         return {
             "id": self.pk,
             "name": self.name,
             "question": self.question,
             "ideal_answer": self.ideal_answer,
+            "created_by": self.author_name(),
         }

@@ -18,7 +18,7 @@ const RESULT_STYLES = {
 };
 
 // Matches the header columns in _test_table.html, so a details row spans the whole table.
-const COLUMN_COUNT = 6;
+const COLUMN_COUNT = 7;
 
 document.addEventListener("DOMContentLoaded", () => {
     testing.page = document.getElementById("testing-page");
@@ -74,6 +74,7 @@ function buildTestRow(test) {
     row.append(
         cellWith(selectBox(test)),
         textCell(test.name, "test-name-cell"),
+        textCell(test.created_by, "d-none d-lg-table-cell"),
         textCell(test.question, "test-question-cell d-none d-md-table-cell"),
         textCell(scoreText(test.id), "test-score-cell text-right"),
         cellWith(resultLabel(test.id)),

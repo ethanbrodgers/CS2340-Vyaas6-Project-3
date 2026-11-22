@@ -79,3 +79,14 @@ class ChatTestServiceTests(TestCase):
         author.delete()
 
         self.assertIsNone(ChatTest.objects.get(pk=test.pk).created_by)
+
+    def test_lists_each_tests_author_and_unknown_for_deleted_accounts(self):
+        kept = create_user("kept", UserProfile.DEVELOPER)
+        removed = create_user("removed", UserProfile.DEVELOPER)
+        ChatTestService().create({**VALID, "name": "A"}, kept)
+        ChatTestService().create({**VALID, "name": "B"}, removed)
+        removed.delete()
+
+        listed = ChatTestService().list_tests()
+
+        self.assertEqual([test["created_by"] for test in listed], ["kept", ChatTest.UNKNOWN_AUTHOR])
