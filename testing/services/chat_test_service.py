@@ -18,7 +18,7 @@ class ChatTestService:
 
     def list_tests(self):
         """Return every test as a dict, ordered by name."""
-        return [test.as_dict() for test in ChatTest.objects.all()]
+        return [test.as_dict() for test in self.__with_authors()]
 
     def create(self, payload, user):
         """Validate the payload and save a new test credited to the user."""
@@ -47,7 +47,7 @@ class ChatTestService:
         """Return the tests named by the payload's `test_ids`, or every test when it is absent."""
         test_ids = payload.get("test_ids")
         if test_ids is None:
-            return list(ChatTest.objects.all())
+            return list(self.__with_authors())
         return self.__get_many(self.__valid_ids(test_ids))
 
     def __validated(self, payload):
@@ -73,8 +73,13 @@ class ChatTestService:
         return list(dict.fromkeys(test_ids))
 
     @staticmethod
-    def __get_many(test_ids):
-        by_id = ChatTest.objects.in_bulk(test_ids)
+    def __with_authors():
+        # Loads each creator in the same query, since every row shows its author.
+        return ChatTest.objects.select_related("created_by")
+
+    @classmethod
+    def __get_many(cls, test_ids):
+        by_id = cls.__with_authors().in_bulk(test_ids)
         missing = [test_id for test_id in test_ids if test_id not in by_id]
         if missing:
             raise ChatTestNotFoundError(f"Tests not found: {', '.join(map(str, missing))}.")
