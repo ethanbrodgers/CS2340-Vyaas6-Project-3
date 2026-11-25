@@ -20,3 +20,7 @@ class DuplicateDocumentError(DocumentIngestionError):
 
 class DocumentExtractionError(Exception):
     """Raised when readable text cannot be taken from a PDF or web page."""
+
+
+class KnowledgeBaseBusyError(Exception):
+    """Raised when a clear or reload is requested while another one is still running."""

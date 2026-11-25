@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 from django import forms
 
 from admin.services.upload_file_rules import UploadFileRules
+from documents.services.document_filters import DocumentFilters
 
 
 class DocumentTitleField:
@@ -204,6 +205,57 @@ class WebLinkForm(forms.Form):
     def link_values(self):
         """Return the address and typed title for the validated web page."""
         return {"url": self.cleaned_data["url"], "title": self.cleaned_data["title"]}
+
+
+class DocumentFilterForm(forms.Form):
+    """Read the search text, type, and status chosen on the Database page."""
+
+    MAX_QUERY_LENGTH = 200
+
+    q = forms.CharField(
+        label="Search documents",
+        required=False,
+        max_length=MAX_QUERY_LENGTH,
+        error_messages={"max_length": "Search text must be 200 characters or fewer."},
+        widget=forms.TextInput(attrs={
+            "type": "search",
+            "class": "form-control",
+            "placeholder": "Search by title, file name, or web address",
+            "maxlength": MAX_QUERY_LENGTH,
+        }),
+    )
+    type = forms.ChoiceField(
+        label="Type",
+        required=False,
+        choices=(("", "All types"), *DocumentFilters.TYPE_CHOICES),
+        widget=forms.Select(attrs={"class": "custom-select", "data-auto-submit": ""}),
+    )
+    status = forms.ChoiceField(
+        label="Status",
+        required=False,
+        choices=(("", "Any status"), *DocumentFilters.STATUS_CHOICES),
+        widget=forms.Select(attrs={"class": "custom-select", "data-auto-submit": ""}),
+    )
+
+    def filters(self):
+        """Return the chosen filters, or no filters when a value is not valid."""
+        if not self.is_valid():
+            return DocumentFilters()
+        return DocumentFilters(
+            query=self.cleaned_data["q"].strip(),
+            type_key=self.cleaned_data["type"],
+            status_key=self.cleaned_data["status"],
+        )
+
+
+class KnowledgeBaseClearForm(forms.Form):
+    """Require an Administrator to confirm before every document is deleted."""
+
+    confirm = forms.BooleanField(
+        label="I understand that every document will be permanently deleted.",
+        error_messages={"required": "Tick the confirmation box to clear the knowledge base."},
+        widget=forms.CheckboxInput(attrs={"class": "form-check-input", "required": True}),
+    )
 
 
 class ResponseTargetForm(forms.Form):

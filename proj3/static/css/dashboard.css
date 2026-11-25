@@ -121,6 +121,44 @@
     white-space: nowrap;
 }
 
+.document-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.document-source {
+    display: block;
+    color: #555;
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+}
+
+.document-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+}
+
+.document-filters-search {
+    flex: 1 1 16rem;
+}
+
+.document-filters .custom-select {
+    width: auto;
+}
+
+.document-filter-summary {
+    margin-bottom: 0.75rem;
+    color: #555;
+}
+
+.knowledge-base-clear-confirm {
+    margin-bottom: 1.25rem;
+}
+
 .document-source-choice {
     display: flex;
     margin-bottom: 1rem;

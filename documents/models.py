@@ -52,6 +52,11 @@ class Document(models.Model):
         return document.__specific()
 
     @classmethod
+    def reference_documents(cls):
+        """Return the shared knowledge base documents, leaving out private chat memories."""
+        return Document.objects.filter(memorydocument__isnull=True)
+
+    @classmethod
     def delete_all(cls):
         """Delete every document and its fragments."""
         cls.objects.all().delete()

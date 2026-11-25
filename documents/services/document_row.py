@@ -11,6 +11,8 @@ class DocumentRow:
     type_label: str
     passage_count: int
     created_at: datetime | None
+    # The PDF's file name or the web page's address; empty for plain text documents.
+    source: str = ""
 
     @property
     def is_ready(self):

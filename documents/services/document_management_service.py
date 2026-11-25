@@ -1,6 +1,6 @@
 import logging
 
-from django.db.models import Count
+from django.db.models import Count, F
 
 from documents.errors import DocumentIngestionError, DocumentNotFoundError
 from documents.models import Document, TextDocument
@@ -20,10 +20,16 @@ class DocumentManagementService:
     def __init__(self, embedder=None):
         self.__embedder = embedder
 
-    def list_documents(self):
-        """Return every reference document as a table row, ordered by title."""
-        documents = self.__reference_documents().annotate(passage_total=Count("fragments"))
+    def list_documents(self, filters=None):
+        """Return the reference documents as table rows ordered by title, narrowed by any filters."""
+        documents = self.__annotated()
+        if filters is not None:
+            documents = filters.apply(documents)
         return [self.__to_row(document) for document in documents.order_by("title", "id")]
+
+    def count_documents(self):
+        """Return how many reference documents there are, ignoring any filters."""
+        return Document.reference_documents().count()
 
     def add_text_document(self, title, text):
         """Save a text document and prepare it for search, saving nothing if either step fails."""
@@ -55,20 +61,21 @@ class DocumentManagementService:
         logger.info("Deleted document %s (%s).", document_id, title)
         return title
 
-    @staticmethod
-    def __reference_documents():
-        # Chat memories are private facts about one user, not part of the shared dataset.
-        return Document.objects.filter(memorydocument__isnull=True)
-
     def __get_document(self, document_id):
         try:
-            return self.__reference_documents().get(pk=document_id)
+            return Document.reference_documents().get(pk=document_id)
         except Document.DoesNotExist as error:
             raise DocumentNotFoundError(self.__NOT_FOUND_MESSAGE) from error
 
     def __with_passage_total(self, document_id):
-        return self.__reference_documents().annotate(passage_total=Count("fragments")).get(
-            pk=document_id
+        return self.__annotated().get(pk=document_id)
+
+    @staticmethod
+    def __annotated():
+        return Document.reference_documents().annotate(
+            passage_total=Count("fragments"),
+            pdf_filename=F("textdocument__pdfdocument__original_filename"),
+            web_url=F("textdocument__webdocument__source_url"),
         )
 
     def __to_row(self, document):
@@ -78,6 +85,7 @@ class DocumentManagementService:
             type_label=self.__type_label(document),
             passage_count=document.passage_total,
             created_at=document.created_at,
+            source=document.web_url or document.pdf_filename or "",
         )
 
     def __type_label(self, document):

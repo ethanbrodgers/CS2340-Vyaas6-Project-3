@@ -5,15 +5,23 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from admin.forms import DocumentUploadForm, PdfUploadForm, ResponseTargetForm, WebLinkForm
+from admin.forms import (
+    DocumentFilterForm,
+    DocumentUploadForm,
+    KnowledgeBaseClearForm,
+    PdfUploadForm,
+    ResponseTargetForm,
+    WebLinkForm,
+)
 from admin.models import ResponseTimeTarget
 from admin.services.display_format import DisplayFormat
 from admin.services.responsiveness_report_service import ResponsivenessReportService
 from admin.services.time_window import InvalidTimeWindowError, PerformanceWindows, UsageWindows
 from admin.services.usage_log_csv_exporter import UsageLogCsvExporter
 from admin.services.usage_log_service import UsageLogService
-from documents.errors import DocumentIngestionError, DocumentNotFoundError
+from documents.errors import DocumentIngestionError, DocumentNotFoundError, KnowledgeBaseBusyError
 from documents.services.document_management_service import DocumentManagementService
+from documents.services.knowledge_base_service import KnowledgeBaseService
 from documents.services.pdf_ingestion_service import PdfIngestionService
 from documents.services.web_ingestion_service import WebIngestionService
 from proj3.services.role_access_service import RoleAccessService
@@ -31,9 +39,17 @@ __FORM_SOURCES = {
 }
 
 
-def __database_context(rejected_form=None):
+def __database_context(request, rejected_form=None):
+    filter_form = DocumentFilterForm(request.GET)
+    filters = filter_form.filters()
+    service = DocumentManagementService()
     context = {
-        "documents": DocumentManagementService().list_documents(),
+        "documents": service.list_documents(filters),
+        "document_total": service.count_documents(),
+        "filter_form": filter_form,
+        "filters": filters,
+        "can_clear": __is_allowed(request, RoleAccessService.ADMINISTRATOR_ROLES),
+        "clear_form": KnowledgeBaseClearForm(),
         "upload_form": DocumentUploadForm(),
         "pdf_form": PdfUploadForm(),
         "web_form": WebLinkForm(),
@@ -177,7 +193,7 @@ def database_page(request):
         request,
         "admin/database.html",
         RoleAccessService.DEVELOPER_ROLES,
-        __database_context,
+        lambda: __database_context(request),
     )
 
 
@@ -186,7 +202,7 @@ def __add_document(request, build_form, add):
         return HttpResponseForbidden()
     form = build_form()
     if not form.is_valid():
-        return render(request, "admin/database.html", __database_context(form), status=400)
+        return render(request, "admin/database.html", __database_context(request, form), status=400)
     try:
         row = add(form)
     except DocumentIngestionError as error:
@@ -257,6 +273,54 @@ def document_delete(request, document_id):
     else:
         messages.success(request, f"'{title}' was deleted.")
     return redirect("admin_tools:database")
+
+
+@login_required
+@require_POST
+def knowledge_base_reload(request):
+    """Download every web page document again and rebuild its passages, then report the outcome."""
+    if not __is_allowed(request, RoleAccessService.DEVELOPER_ROLES):
+        return HttpResponseForbidden()
+    try:
+        report = KnowledgeBaseService().reload_web_documents()
+    except KnowledgeBaseBusyError as error:
+        messages.error(request, str(error))
+    else:
+        __report_reload(request, report)
+    return redirect("admin_tools:database")
+
+
+def __report_reload(request, report):
+    if report.total == 0:
+        messages.info(request, report.summary())
+    elif report.has_failures:
+        messages.warning(request, report.summary())
+    else:
+        messages.success(request, report.summary())
+    for failure in report.failures:
+        messages.error(request, failure)
+
+
+@login_required
+@require_POST
+def knowledge_base_clear(request):
+    """Delete every reference document (Administrators only), then return to the Database page."""
+    if not __is_allowed(request, RoleAccessService.ADMINISTRATOR_ROLES):
+        return HttpResponseForbidden()
+    if not KnowledgeBaseClearForm(request.POST).is_valid():
+        messages.error(request, "The knowledge base was not cleared because the deletion was not confirmed.")
+        return redirect("admin_tools:database")
+    try:
+        count = KnowledgeBaseService().clear()
+    except KnowledgeBaseBusyError as error:
+        messages.error(request, str(error))
+    else:
+        messages.success(request, f"The knowledge base was cleared. {__document_phrase(count)} deleted.")
+    return redirect("admin_tools:database")
+
+
+def __document_phrase(count):
+    return "1 document was" if count == 1 else f"{count} documents were"
 
 
 @login_required

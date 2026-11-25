@@ -1,0 +1,27 @@
+{% comment %}Reload is for Administrators and Developers. Clear is only shown to Administrators, and the server checks the role again.{% endcomment %}
+<form
+	id="knowledge-base-reload-form"
+	method="post"
+	action="{% url 'admin_tools:knowledge_base_reload' %}"
+	data-busy-label="Reloading..."
+	data-progress-message="Reloading web pages. This can take a few minutes. Keep this page open until it finishes."
+>
+	{% csrf_token %}
+	<button type="submit" class="btn btn-outline-secondary" data-knowledge-base-action>
+		<i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+		<span>Reload web pages</span>
+	</button>
+</form>
+{% if can_clear %}
+<button
+	id="knowledge-base-clear-open"
+	type="button"
+	class="btn btn-outline-danger"
+	aria-haspopup="dialog"
+	aria-controls="knowledge-base-clear-dialog"
+	data-knowledge-base-action
+>
+	<i class="bi bi-trash" aria-hidden="true"></i>
+	<span>Clear knowledge base</span>
+</button>
+{% endif %}

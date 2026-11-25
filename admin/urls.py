@@ -25,5 +25,7 @@ urlpatterns = [
         views.document_delete,
         name="document_delete",
     ),
+    path("database/reload/", views.knowledge_base_reload, name="knowledge_base_reload"),
+    path("database/clear/", views.knowledge_base_clear, name="knowledge_base_clear"),
     path("config/", views.config_page, name="config"),
 ]

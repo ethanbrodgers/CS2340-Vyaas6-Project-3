@@ -1,0 +1,30 @@
+<form
+	id="document-filters"
+	method="get"
+	action="{% url 'admin_tools:database' %}"
+	class="document-filters"
+	role="search"
+	aria-label="Search and filter documents"
+>
+	<div class="document-filters-search">
+		<label for="{{ filter_form.q.id_for_label }}" class="sr-only">{{ filter_form.q.label }}</label>
+		{{ filter_form.q }}
+	</div>
+	<label for="{{ filter_form.type.id_for_label }}" class="sr-only">{{ filter_form.type.label }}</label>
+	{{ filter_form.type }}
+	<label for="{{ filter_form.status.id_for_label }}" class="sr-only">{{ filter_form.status.label }}</label>
+	{{ filter_form.status }}
+	<button type="submit" class="btn btn-outline-secondary">
+		<i class="bi bi-search" aria-hidden="true"></i>
+		<span>Search</span>
+	</button>
+	{% if filters.is_active %}
+	<a class="btn btn-link" href="{% url 'admin_tools:database' %}">Clear filters</a>
+	{% endif %}
+</form>
+{% include "_field_errors.html" with errors=filter_form.q.errors %}
+{% if filters.is_active %}
+<p class="document-filter-summary" role="status">
+	Showing {{ documents|length }} of {{ document_total }} document{{ document_total|pluralize }} matching {{ filters.description }}.
+</p>
+{% endif %}
