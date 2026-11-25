@@ -4,7 +4,7 @@
 {% block title %}Database{% endblock %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=20261118">
+<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=20261125">
 {% endblock extra_head %}
 
 {% block content %}
@@ -17,21 +17,31 @@
 	<section class="dev-section" aria-labelledby="documents-title">
 		<div class="dev-section-header">
 			<h2 id="documents-title" class="dev-section-title">Documents</h2>
-			<button
-				id="document-upload-open"
-				type="button"
-				class="btn btn-primary"
-				aria-haspopup="dialog"
-				aria-controls="document-upload-dialog"
-			>
-				<i class="bi bi-plus-lg" aria-hidden="true"></i>
-				<span>Add document</span>
-			</button>
+			<div class="document-toolbar">
+				{% include "admin/_knowledge_base_actions.html" %}
+				<button
+					id="document-upload-open"
+					type="button"
+					class="btn btn-primary"
+					aria-haspopup="dialog"
+					aria-controls="document-upload-dialog"
+				>
+					<i class="bi bi-plus-lg" aria-hidden="true"></i>
+					<span>Add document</span>
+				</button>
+			</div>
 		</div>
+		<p id="knowledge-base-progress" class="alert alert-info" role="status" hidden></p>
+		{% if document_total %}
+		{% include "admin/_document_filters.html" %}
+		{% endif %}
 		{% include "admin/_document_table.html" %}
 	</section>
 	{% include "admin/_document_add_dialog.html" %}
 	{% include "_confirm_dialog.html" with dialog_title="Delete document" confirm_label="Delete" %}
+	{% if can_clear %}
+	{% include "admin/_knowledge_base_clear_dialog.html" %}
+	{% endif %}
 </main>
-<script src="{% static 'js/database.js' %}?v=20261118" defer></script>
+<script src="{% static 'js/database.js' %}?v=20261125" defer></script>
 {% endblock %}

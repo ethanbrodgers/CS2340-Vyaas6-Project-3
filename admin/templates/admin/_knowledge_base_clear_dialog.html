@@ -1,0 +1,31 @@
+<dialog id="knowledge-base-clear-dialog" class="confirm-dialog" aria-labelledby="knowledge-base-clear-title">
+	<form
+		id="knowledge-base-clear-form"
+		method="post"
+		action="{% url 'admin_tools:knowledge_base_clear' %}"
+		data-busy-label="Clearing..."
+		data-progress-message="Clearing the knowledge base."
+	>
+		{% csrf_token %}
+		<h2 id="knowledge-base-clear-title" class="confirm-dialog-title">Clear knowledge base</h2>
+		<p class="confirm-dialog-message">
+			This permanently deletes every document in the knowledge base ({{ document_total }} in total),
+			including their passages. The chatbot will have no reference documents to answer from until new ones are added.
+		</p>
+		<p class="confirm-dialog-message">
+			Clearing does not reload anything. <strong>Reload web pages</strong> only refreshes web pages that are still listed,
+			so documents deleted here must be added again.
+		</p>
+		<div class="form-check knowledge-base-clear-confirm">
+			{{ clear_form.confirm }}
+			<label class="form-check-label" for="{{ clear_form.confirm.id_for_label }}">{{ clear_form.confirm.label }}</label>
+		</div>
+		<div class="confirm-dialog-actions">
+			<button type="button" class="btn btn-outline-secondary" data-dialog-close>Cancel</button>
+			<button type="submit" class="btn btn-danger">
+				<i class="bi bi-trash" aria-hidden="true"></i>
+				<span>Clear knowledge base</span>
+			</button>
+		</div>
+	</form>
+</dialog>

@@ -14,7 +14,12 @@
 		<tbody>
 			{% for document in documents %}
 			<tr>
-				<td>{{ document.title }}</td>
+				<td>
+					{{ document.title }}
+					{% if document.source %}
+					<span class="document-source">{{ document.source }}</span>
+					{% endif %}
+				</td>
 				<td>{{ document.type_label }}</td>
 				<td class="text-right">{{ document.passage_count }}</td>
 				<td>
@@ -42,6 +47,8 @@
 		</tbody>
 	</table>
 </div>
+{% elif filters.is_active %}
+<p class="dev-empty-state">No documents match the current search and filters. <a href="{% url 'admin_tools:database' %}">Clear filters</a></p>
 {% else %}
 <p class="dev-empty-state">No documents yet. Use <strong>Add document</strong> to upload one.</p>
 {% endif %}

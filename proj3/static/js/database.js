@@ -1,5 +1,6 @@
 // Opens the add-document dialog, switches between its Text, PDF, and Web page forms, confirms deletes,
-// and shows busy states while documents are added or re-indexed.
+// shows busy states while documents are added, re-indexed, reloaded, or cleared, opens the clear
+// dialog, and applies the document filters as soon as a menu changes.
 document.addEventListener("DOMContentLoaded", () => {
     setUpUploadDialog();
     setUpSourceChoice();
@@ -7,7 +8,56 @@ document.addEventListener("DOMContentLoaded", () => {
     setUpBusyButtons();
     setUpReindexButtons();
     setUpDeleteConfirmation();
+    setUpClearDialog();
+    setUpKnowledgeBaseProgress();
+    setUpFilterMenus();
 });
+
+function setUpClearDialog() {
+    const dialog = document.getElementById("knowledge-base-clear-dialog");
+    const openButton = document.getElementById("knowledge-base-clear-open");
+    if (!(dialog instanceof HTMLDialogElement) || !(openButton instanceof HTMLButtonElement)) {
+        return;
+    }
+    const checkbox = dialog.querySelector("input[type=checkbox]");
+
+    openButton.addEventListener("click", () => {
+        if (checkbox instanceof HTMLInputElement) {
+            checkbox.checked = false;
+        }
+        dialog.showModal();
+        dialog.querySelector("[data-dialog-close]")?.focus();
+    });
+    dialog.querySelectorAll("[data-dialog-close]").forEach((button) => {
+        button.addEventListener("click", () => dialog.close());
+    });
+}
+
+function setUpKnowledgeBaseProgress() {
+    const progress = document.getElementById("knowledge-base-progress");
+    const actions = document.querySelectorAll("[data-knowledge-base-action]");
+    if (!(progress instanceof HTMLParagraphElement)) {
+        return;
+    }
+    document.querySelectorAll("form[data-progress-message]").forEach((form) => {
+        form.addEventListener("submit", () => {
+            progress.textContent = form.dataset.progressMessage;
+            progress.hidden = false;
+            actions.forEach((button) => { button.disabled = true; });
+        });
+    });
+    // Restores the page when the browser shows it again from its back/forward cache.
+    window.addEventListener("pageshow", () => {
+        progress.hidden = true;
+        actions.forEach((button) => { button.disabled = false; });
+    });
+}
+
+function setUpFilterMenus() {
+    document.querySelectorAll("#document-filters select[data-auto-submit]").forEach((menu) => {
+        menu.addEventListener("change", () => menu.form.requestSubmit());
+    });
+}
 
 function setUpUploadDialog() {
     const dialog = document.getElementById("document-upload-dialog");
