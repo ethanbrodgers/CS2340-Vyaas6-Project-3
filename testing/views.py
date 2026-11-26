@@ -9,9 +9,14 @@ from django.views.decorators.http import require_http_methods, require_POST
 from proj3.interfaces.ai_model_interface import AIModelConfigurationError
 from proj3.services.json_request_reader import JsonRequestReader
 from proj3.services.role_access_service import RoleAccessService
-from testing.errors import ChatTestNotFoundError, ChatTestValidationError
+from testing.errors import (
+    ChatTestGenerationError,
+    ChatTestNotFoundError,
+    ChatTestValidationError,
+)
 from testing.services.chat_test_runner import ChatTestRunner
 from testing.services.chat_test_service import ChatTestService
+from testing.services.draft_answer_service import DraftAnswerService
 
 
 def __is_developer(request):
@@ -39,6 +44,8 @@ def __developer_json_api(view):
             return JsonResponse({"error": str(error)}, status=error.status)
         except ChatTestNotFoundError as error:
             return JsonResponse({"error": str(error)}, status=404)
+        except ChatTestGenerationError as error:
+            return JsonResponse({"error": str(error)}, status=502)
         except AIModelConfigurationError:
             return JsonResponse({"error": "The assistant is not available right now."}, status=503)
 
@@ -82,3 +89,11 @@ def run_api(request):
     """Run the tests named in `test_ids`, or all tests, and return each result."""
     tests = ChatTestService().tests_to_run(__read_json(request))
     return JsonResponse(ChatTestRunner().run(tests))
+
+
+@require_POST
+@__developer_json_api
+def draft_answer_api(request):
+    """Return the chatbot's answer to `question`, as a starting point for a test's ideal answer."""
+    answer = DraftAnswerService().draft(__read_json(request))
+    return JsonResponse({"answer": answer})

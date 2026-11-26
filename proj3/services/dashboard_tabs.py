@@ -20,12 +20,11 @@ class DashboardTabs:
     __LOG = DashboardTab("Log", "bi-journal-text", "admin_tools:log")
     __PERFORMANCE = DashboardTab("Performance", "bi-speedometer2", "admin_tools:performance")
     __DATABASE = DashboardTab("Database", "bi-database", "admin_tools:database")
-    __CONFIG = DashboardTab("Config", "bi-gear", "admin_tools:config")
     __TESTING = DashboardTab("Testing", "bi-clipboard-check", "testing:base")
     __TABS_BY_ROLE = {
         UserProfile.USER: (__TODO,),
-        UserProfile.ADMINISTRATOR: (__LOG, __PERFORMANCE, __DATABASE, __CONFIG, __TESTING),
-        UserProfile.DEVELOPER: (__DATABASE, __CONFIG, __TESTING),
+        UserProfile.ADMINISTRATOR: (__LOG, __PERFORMANCE, __DATABASE, __TESTING),
+        UserProfile.DEVELOPER: (__DATABASE, __TESTING),
     }
 
     def for_user(self, user):

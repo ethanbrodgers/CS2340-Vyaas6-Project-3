@@ -82,8 +82,9 @@ class ChatMessage(models.Model):
         ordering = ["created_at", "id"]
 
     def as_dict(self):
-        """Return the message as the role, content, sources, and warning shown in chat."""
+        """Return the message as the ID, role, content, sources, and warning shown in chat."""
         return {
+            "id": self.pk,
             "role": self.role,
             "content": self.content,
             "sources": [citation.as_dict() for citation in self.citations.all()],

@@ -98,6 +98,14 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': BASE_DIR / 'db.sqlite3',
+        # Background chat processing and logins write at the same time. WAL lets reads
+        # continue during a write, IMMEDIATE takes the write lock up front so a waiting
+        # writer retries instead of failing, and the timeout gives slow writes time to finish.
+        'OPTIONS': {
+            'timeout': 20,
+            'transaction_mode': 'IMMEDIATE',
+            'init_command': 'PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;',
+        },
     }
 }
 

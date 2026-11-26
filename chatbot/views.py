@@ -10,12 +10,15 @@ from chatbot.errors import ChatNotFoundError, ChatValidationError
 from chatbot.services.chat_request_parser import ChatRequestParser
 from chatbot.services.chat_service import ChatService
 from proj3.interfaces.ai_model_interface import AIModelConfigurationError, AIModelError
+from todo.services.todo_service import TodoService
 
 
 @login_required
 def chat_page(request):
-    """Render the browser-based chat page."""
-    return render(request, "chatbot/chat.html")
+    """Render the browser-based chat page, with the todo panel for User-role accounts."""
+    return render(
+        request, "chatbot/chat.html", {"can_use_todo": TodoService.uses_todos(request.user)}
+    )
 
 
 def chat(request):

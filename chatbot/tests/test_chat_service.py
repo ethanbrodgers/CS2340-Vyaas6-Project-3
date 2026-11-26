@@ -4,6 +4,7 @@ from unittest.mock import Mock, patch
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
+from accounts.models import UserProfile
 from chatbot.models import Chat, ChatMessage
 from chatbot.errors import ChatNotFoundError, ChatValidationError
 from chatbot.services.question_type import QuestionType
@@ -18,6 +19,7 @@ from chatbot.tests.support import (
 )
 from map.models import ChatLocation
 from proj3.interfaces.ai_model_interface import AIModelError
+from todo.models import TodoReplyCheck
 
 
 class ChatServiceTests(TestCase):
@@ -41,8 +43,10 @@ class ChatServiceTests(TestCase):
     def test_gets_history_for_owned_conversation(self):
         user = get_user_model().objects.create_user(username="owner", password="password")
         chat = Chat.objects.create(user=user)
-        ChatMessage.objects.create(chat=chat, role=ChatMessage.Role.USER, content="Hello")
-        ChatMessage.objects.create(
+        question = ChatMessage.objects.create(
+            chat=chat, role=ChatMessage.Role.USER, content="Hello"
+        )
+        answer = ChatMessage.objects.create(
             chat=chat,
             role=ChatMessage.Role.ASSISTANT,
             content="How can I help?",
@@ -53,8 +57,15 @@ class ChatServiceTests(TestCase):
         self.assertEqual(
             history,
             [
-                {"role": "user", "content": "Hello", "sources": [], "warning": None},
                 {
+                    "id": question.pk,
+                    "role": "user",
+                    "content": "Hello",
+                    "sources": [],
+                    "warning": None,
+                },
+                {
+                    "id": answer.pk,
                     "role": "assistant",
                     "content": "How can I help?",
                     "sources": [],
@@ -164,9 +175,26 @@ class ChatServiceTests(TestCase):
         self.assertTrue(thread_cls.call_args.kwargs["daemon"])
         self.assertEqual(
             thread_cls.call_args.kwargs["args"],
-            (user.pk, reply.chat_id, "Flood water entered my house.", reply.content),
+            (user.pk, reply.chat_id, reply.pk, "Flood water entered my house.", reply.content),
         )
         thread_cls.return_value.start.assert_called_once()
+
+    @patch("chatbot.services.chat_service.threading.Thread")
+    def test_user_reply_starts_a_pending_todo_check(self, thread_cls):
+        reply = make_chat_service(FakeAIModel()).send_message("Hello", user=self.__user("owner"))
+
+        self.assertEqual(TodoReplyCheck.objects.get().message_id, reply.pk)
+
+    @patch("chatbot.services.chat_service.threading.Thread")
+    def test_developer_and_guest_replies_get_no_todo_check(self, thread_cls):
+        developer = self.__user("developer")
+        UserProfile.objects.create(user=developer, role=UserProfile.DEVELOPER)
+        service = make_chat_service(FakeAIModel())
+
+        service.send_message("Hello", user=developer)
+        service.send_message("Hello", session_key="browser")
+
+        self.assertFalse(TodoReplyCheck.objects.exists())
 
     @patch("chatbot.services.chat_service.threading.Thread")
     def test_guest_send_does_not_extract_memory(self, thread_cls):
@@ -195,6 +223,7 @@ class ChatServiceTests(TestCase):
         with self.assertLogs("chatbot.services.chat_service", level="ERROR") as logs:
             make_chat_service(FakeAIModel())._ChatService__process_turn_in_background(
                 user.pk,
+                None,
                 None,
                 "Hello",
                 "Reply",
@@ -250,7 +279,7 @@ class ChatServiceLocationTests(TestCase):
 
         self.assertEqual(reply.content, "Apply in Raleigh.")
         self.assertNotIn("<places>", "".join(ChatMessage.objects.values_list("content", flat=True)))
-        self.assertEqual(thread_cls.call_args.kwargs["args"][3], "Apply in Raleigh.")
+        self.assertEqual(thread_cls.call_args.kwargs["args"][4], "Apply in Raleigh.")
 
     @patch("chatbot.services.chat_service.threading.Thread")
     def test_place_named_twice_is_stored_once(self, thread_cls):
@@ -277,7 +306,7 @@ class ChatServiceLocationTests(TestCase):
             "chatbot.services.chat_service.ChatMemory.extract_memory",
             side_effect=lambda *args: order.append(("memory",)),
         ):
-            service._ChatService__process_turn_in_background(self.user.pk, 7, "Hello", "Reply")
+            service._ChatService__process_turn_in_background(self.user.pk, 7, 9, "Hello", "Reply")
 
         self.assertEqual(order[:2], [("locations", 7), ("memory",)])
 
@@ -288,7 +317,7 @@ class ChatServiceLocationTests(TestCase):
 
         with patch("chatbot.services.chat_service.ChatMemory.extract_memory") as extract_memory:
             with self.assertLogs("chatbot.services.chat_service", level="ERROR") as logs:
-                service._ChatService__process_turn_in_background(self.user.pk, 7, "Hello", "Reply")
+                service._ChatService__process_turn_in_background(self.user.pk, 7, 9, "Hello", "Reply")
 
         self.assertTrue(any("Could not save map locations" in line for line in logs.output))
         extract_memory.assert_called_once()
@@ -369,7 +398,8 @@ class ChatServiceSourceTests(TestCase):
         )
 
         self.assertEqual(
-            thread_cls.call_args.kwargs["args"], (user.pk, reply.chat_id, "Help", "Apply first.")
+            thread_cls.call_args.kwargs["args"],
+            (user.pk, reply.chat_id, reply.pk, "Help", "Apply first."),
         )
 
     @patch("chatbot.services.chat_service.threading.Thread")

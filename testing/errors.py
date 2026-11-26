@@ -11,3 +11,7 @@ class ChatTestValidationError(Exception):
 
 class ChatTestNotFoundError(Exception):
     """Raised when one or more requested tests do not exist."""
+
+
+class ChatTestGenerationError(Exception):
+    """Raised when the assistant cannot draft an answer for a test question."""

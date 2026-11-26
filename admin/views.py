@@ -322,8 +322,3 @@ def knowledge_base_clear(request):
 def __document_phrase(count):
     return "1 document was" if count == 1 else f"{count} documents were"
 
-
-@login_required
-def config_page(request):
-    """Render the configuration page for Administrator and Developer accounts."""
-    return __render_page(request, "admin/config.html", RoleAccessService.DEVELOPER_ROLES)

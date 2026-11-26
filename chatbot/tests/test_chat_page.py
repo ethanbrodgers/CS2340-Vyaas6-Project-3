@@ -8,6 +8,7 @@ from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
 from django.urls import reverse
 
+from accounts.models import UserProfile
 from chatbot.models import Chat
 
 
@@ -17,6 +18,25 @@ class ChatPageTests(TestCase):
             username="chatuser", password="RelocationHelp2026!"
         )
         self.client.force_login(self.user)
+
+    def test_user_account_sees_todo_panel_and_collapsible_chat_list(self):
+        response = self.client.get(reverse("chatbot:page"))
+
+        self.assertContains(response, 'id="chat-todo-toggle"')
+        self.assertContains(response, 'id="chat-todo-panel"')
+        self.assertContains(response, 'data-notes-url-template="/todo/conversations/0/notes/"')
+        self.assertContains(response, 'id="chat-list-toggle"')
+        self.assertContains(response, "<span>Map</span>")
+
+    def test_developer_account_has_no_todo_panel(self):
+        developer = get_user_model().objects.create_user(username="dev", password="password")
+        UserProfile.objects.create(user=developer, role=UserProfile.DEVELOPER)
+        self.client.force_login(developer)
+
+        response = self.client.get(reverse("chatbot:page"))
+
+        self.assertNotContains(response, 'id="chat-todo-toggle"')
+        self.assertNotContains(response, 'id="chat-todo-panel"')
 
     def test_chat_page_renders_with_api_url_and_csrf_token(self):
         response = self.client.get(reverse("chatbot:page"))
