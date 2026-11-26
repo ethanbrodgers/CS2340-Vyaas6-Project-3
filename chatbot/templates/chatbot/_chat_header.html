@@ -1,0 +1,40 @@
+<header class="chat-header">
+    <div class="chat-header-title">
+        <button
+            id="chat-list-toggle"
+            class="chat-list-toggle"
+            type="button"
+            aria-expanded="true"
+            aria-controls="chat-sidebar"
+            aria-label="Chat list"
+            title="Chat list"
+        >
+            <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
+        </button>
+        <h2 id="chat-title">Relocation support</h2>
+    </div>
+    <div class="chat-header-actions">
+        {% if can_use_todo %}
+        <button
+            id="chat-todo-toggle"
+            class="panel-toggle-button"
+            type="button"
+            aria-pressed="false"
+            aria-controls="chat-todo-panel"
+        >
+            <i class="bi bi-list-check" aria-hidden="true"></i>
+            <span>Todo</span>
+        </button>
+        {% endif %}
+        <button
+            id="chat-map-toggle"
+            class="panel-toggle-button"
+            type="button"
+            aria-pressed="false"
+            aria-controls="chat-map-panel"
+        >
+            <i class="bi bi-map" aria-hidden="true"></i>
+            <span>Map</span>
+        </button>
+    </div>
+</header>

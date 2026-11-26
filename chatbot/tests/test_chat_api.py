@@ -94,7 +94,7 @@ class ChatAPITests(TestCase):
     def test_returns_owned_conversation_history(self):
         user = get_user_model().objects.get(pk=self.client.session["_auth_user_id"])
         chat = Chat.objects.create(user=user)
-        ChatMessage.objects.create(chat=chat, role=ChatMessage.Role.USER, content="Hello")
+        message = ChatMessage.objects.create(chat=chat, role=ChatMessage.Role.USER, content="Hello")
 
         response = self.client.get(
             reverse("chatbot:conversation", args=[chat.pk])
@@ -106,7 +106,13 @@ class ChatAPITests(TestCase):
             {
                 "conversation_id": chat.pk,
                 "messages": [
-                    {"role": "user", "content": "Hello", "sources": [], "warning": None}
+                    {
+                        "id": message.pk,
+                        "role": "user",
+                        "content": "Hello",
+                        "sources": [],
+                        "warning": None,
+                    }
                 ],
             },
         )

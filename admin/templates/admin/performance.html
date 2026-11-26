@@ -150,7 +150,7 @@
 		{{ report.chart_data|json_script:"performance-chart-data" }}
 		{% else %}
 		<p class="dev-empty-state">
-			No chat attempts were recorded {% if report.window.days == 1 %}today{% else %}in the {{ report.window.label|lower }}{% endif %}.
+			{% if not report.window.length %}No chat attempts have been recorded yet.{% elif report.window.days == 1 %}No chat attempts were recorded today.{% else %}No chat attempts were recorded in the {{ report.window.label|lower }}.{% endif %}
 		</p>
 		{% endif %}
 		{% endpartialdef %}

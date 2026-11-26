@@ -7,22 +7,7 @@
 	</div>
 	<form id="test-form" novalidate>
 		<p id="test-form-error" class="alert alert-danger" role="alert" hidden></p>
-		<div class="form-group">
-			<label for="test-name">Name</label>
-			<input id="test-name" name="name" type="text" class="form-control" required>
-		</div>
-		<div class="form-group">
-			<label for="test-question">Question</label>
-			<textarea id="test-question" name="question" class="form-control" rows="3" required></textarea>
-		</div>
-		<div class="form-group">
-			<label for="test-ideal-answer">Ideal answer</label>
-			<textarea id="test-ideal-answer" name="ideal_answer" class="form-control" rows="6" required></textarea>
-			<small class="form-text text-muted">Write or review this answer yourself. Answers are compared by meaning, not exact wording.</small>
-		</div>
-		<div class="form-dialog-actions">
-			<button type="button" class="btn btn-outline-secondary" data-dialog-close>Cancel</button>
-			<button id="test-save" type="submit" class="btn btn-primary">Save test</button>
-		</div>
+		{% include "testing/_test_form_question_step.html" %}
+		{% include "testing/_test_form_answer_step.html" %}
 	</form>
 </dialog>

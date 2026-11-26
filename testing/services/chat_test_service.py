@@ -9,12 +9,12 @@ class ChatTestService:
     """Manage the shared list of chatbot tests."""
 
     __MAX_IDEAL_ANSWER_LENGTH = 8000
-    # (field, label shown in errors, maximum length)
-    __FIELDS = (
-        ("name", "Name", ChatTest.MAX_NAME_LENGTH),
-        ("question", "Question", ChatService.MAX_MESSAGE_LENGTH),
-        ("ideal_answer", "Ideal answer", __MAX_IDEAL_ANSWER_LENGTH),
-    )
+    # field: (label shown in errors, maximum length)
+    __FIELDS = {
+        "name": ("Name", ChatTest.MAX_NAME_LENGTH),
+        "question": ("Question", ChatService.MAX_MESSAGE_LENGTH),
+        "ideal_answer": ("Ideal answer", __MAX_IDEAL_ANSWER_LENGTH),
+    }
 
     def list_tests(self):
         """Return every test as a dict, ordered by name."""
@@ -50,11 +50,13 @@ class ChatTestService:
             return list(self.__with_authors())
         return self.__get_many(self.__valid_ids(test_ids))
 
+    def clean_field(self, payload, field):
+        """Return one payload field trimmed; raise ChatTestValidationError if empty or too long."""
+        label, max_length = self.__FIELDS[field]
+        return self.__clean_text(payload.get(field), label, max_length)
+
     def __validated(self, payload):
-        return {
-            field: self.__clean_text(payload.get(field), label, max_length)
-            for field, label, max_length in self.__FIELDS
-        }
+        return {field: self.clean_field(payload, field) for field in self.__FIELDS}
 
     @staticmethod
     def __clean_text(value, label, max_length):

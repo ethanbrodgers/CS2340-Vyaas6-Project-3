@@ -8,6 +8,11 @@ const testing = {
     runningIds: new Set(),
     isRunning: false,
     editingId: null,
+    // Increases each time the dialog opens, so a draft requested before that is ignored.
+    formVersion: 0,
+    isGenerating: false,
+    // The last chatbot response put in the ideal answer box, to tell whether the user changed it.
+    draftedAnswer: null,
     pendingDelete: null,
 };
 
@@ -16,6 +21,9 @@ const RESULT_STYLES = {
     failed: { label: "Failed", icon: "bi-x-circle", className: "test-result-failed" },
     error: { label: "Error", icon: "bi-exclamation-circle", className: "test-result-failed" },
 };
+
+// Used in the form's "must not be empty" messages, matching the server's wording.
+const FIELD_LABELS = { name: "Name", question: "Question", ideal_answer: "Ideal answer" };
 
 // Matches the header columns in _test_table.html, so a details row spans the whole table.
 const COLUMN_COUNT = 7;
@@ -97,7 +105,7 @@ function selectBox(test) {
 
 function scoreText(testId) {
     const result = shownResult(testId);
-    return result && result.score !== null ? result.score.toFixed(3) : "";
+    return result && result.score !== null ? asPercent(result.score) : "";
 }
 
 function resultLabel(testId) {
@@ -116,12 +124,9 @@ function resultLabel(testId) {
 }
 
 function runningLabel() {
-    const spinner = document.createElement("span");
-    spinner.className = "spinner-border spinner-border-sm";
-    spinner.setAttribute("aria-hidden", "true");
     const label = document.createElement("span");
     label.className = "test-result text-muted";
-    label.append(spinner, " Running");
+    label.append(spinner(), " Running");
     return label;
 }
 
@@ -130,6 +135,7 @@ function rowActions(test) {
     actions.className = "test-actions test-row-actions";
     actions.append(
         detailsToggle(test),
+        iconButton("bi-play-fill", `Run ${test.name}`, "btn-outline-primary", () => runTests([test.id]), testing.isRunning),
         iconButton("bi-pencil", `Edit ${test.name}`, "btn-outline-secondary", () => openForm(test), testing.isRunning),
         iconButton("bi-trash", `Delete ${test.name}`, "btn-outline-danger", () => confirmDelete(test), testing.isRunning),
     );
@@ -304,11 +310,11 @@ function showSummary(data) {
     const summary = document.getElementById("run-summary");
     summary.textContent =
         `Last run: ${data.passed} passed, ${data.failed} failed, ${plural(data.errors, "error")}. ` +
-        `A test passes at a similarity score of ${data.threshold} or higher.`;
+        `A test passes at a similarity score of ${asPercent(data.threshold)} or higher.`;
     summary.hidden = false;
 }
 
-// Adding, editing, and deleting
+// Adding and editing: one step for the name and question, then one for the ideal answer
 
 function setUpFormDialog() {
     const dialog = document.getElementById("test-dialog");
@@ -316,27 +322,131 @@ function setUpFormDialog() {
     dialog.querySelectorAll("[data-dialog-close]").forEach((button) => {
         button.addEventListener("click", () => dialog.close());
     });
-    document.getElementById("test-form").addEventListener("submit", saveTest);
+    dialog.querySelectorAll("[data-generate]").forEach((button) => {
+        button.dataset.idleLabel = button.textContent.trim();
+    });
+    document.getElementById("test-next").addEventListener("click", goToAnswerStep);
+    document.getElementById("test-back").addEventListener("click", () => showStep("question"));
+    document.getElementById("test-regenerate").addEventListener("click", (event) => {
+        generateDraft(event.currentTarget);
+    });
+    document.getElementById("test-form").addEventListener("submit", submitForm);
 }
 
+// A new test starts on the question step; an existing test opens on its saved ideal answer.
 function openForm(test) {
-    const form = document.getElementById("test-form");
     testing.editingId = test ? test.id : null;
+    testing.formVersion += 1;
+    setGenerating(null, false);
     document.getElementById("test-dialog-title").textContent = test ? "Edit test" : "Add a test";
-    form.elements.namedItem("name").value = test ? test.name : "";
-    form.elements.namedItem("question").value = test ? test.question : "";
-    form.elements.namedItem("ideal_answer").value = test ? test.ideal_answer : "";
-    showFormError("");
+    formField("name").value = test ? test.name : "";
+    formField("question").value = test ? test.question : "";
+    setIdealAnswer(test ? test.ideal_answer : "", null);
     document.getElementById("test-dialog").showModal();
-    form.elements.namedItem("name").focus();
+    showStep(test ? "answer" : "question");
 }
 
-async function saveTest(event) {
+function showStep(step) {
+    const isAnswerStep = step === "answer";
+    document.getElementById("test-question-step").hidden = isAnswerStep;
+    document.getElementById("test-answer-step").hidden = !isAnswerStep;
+    // Next appears once there is an answer to go back to, so it is not lost by generating again.
+    document.getElementById("test-next").hidden = !formField("ideal_answer").value.trim();
+    showFormError("");
+    formField(isAnswerStep ? "ideal_answer" : "name").focus();
+}
+
+function goToAnswerStep() {
+    if (checkFilled(["name", "question"])) {
+        showStep("answer");
+    }
+}
+
+// Submitting from the question step generates a response; from the answer step it saves.
+function submitForm(event) {
     event.preventDefault();
+    if (document.getElementById("test-answer-step").hidden) {
+        generateDraft(document.getElementById("test-generate"));
+    } else {
+        saveTest();
+    }
+}
+
+async function generateDraft(button) {
+    if (testing.isGenerating || !checkFilled(["name", "question"]) || !confirmReplaceAnswer()) {
+        return;
+    }
+    // A response that arrives after the dialog was closed and reopened is ignored.
+    const version = testing.formVersion;
+    setGenerating(button, true);
+    try {
+        const answer = await requestDraft();
+        if (version === testing.formVersion) {
+            setIdealAnswer(answer, answer);
+            showStep("answer");
+        }
+    } catch (error) {
+        if (version === testing.formVersion) {
+            showFormError(error.message);
+        }
+    } finally {
+        if (version === testing.formVersion) {
+            setGenerating(button, false);
+        }
+    }
+}
+
+async function requestDraft() {
+    const body = { question: formField("question").value };
+    const data = await requestJson(testing.page.dataset.draftUrl, { method: "POST", body });
+    return data.answer;
+}
+
+// A saved or hand-edited answer is only replaced after the user agrees.
+function confirmReplaceAnswer() {
+    const answer = formField("ideal_answer").value;
+    if (!answer.trim() || answer === testing.draftedAnswer) {
+        return true;
+    }
+    return window.confirm("Replace the current ideal answer with a new response from the chatbot?");
+}
+
+function setIdealAnswer(text, draftedAnswer) {
+    formField("ideal_answer").value = text;
+    testing.draftedAnswer = draftedAnswer;
+}
+
+function setGenerating(activeButton, isGenerating) {
+    testing.isGenerating = isGenerating;
+    document.querySelectorAll("#test-form button").forEach((button) => {
+        button.disabled = isGenerating;
+    });
+    document.querySelectorAll("#test-form [data-generate]").forEach((button) => {
+        if (isGenerating && button === activeButton) {
+            button.replaceChildren(spinner(), " Generating...");
+        } else {
+            button.textContent = button.dataset.idleLabel;
+        }
+    });
+}
+
+function checkFilled(fieldNames) {
+    const missing = fieldNames.find((name) => !formField(name).value.trim());
+    showFormError(missing ? `${FIELD_LABELS[missing]} must not be empty.` : "");
+    if (missing) {
+        formField(missing).focus();
+    }
+    return !missing;
+}
+
+async function saveTest() {
+    if (!checkFilled(["ideal_answer"])) {
+        return;
+    }
     const saveButton = document.getElementById("test-save");
     saveButton.disabled = true;
     try {
-        await submitTest(formPayload(event.target));
+        await submitTest(formPayload());
         document.getElementById("test-dialog").close();
         await loadTests();
     } catch (error) {
@@ -346,12 +456,16 @@ async function saveTest(event) {
     }
 }
 
-function formPayload(form) {
+function formPayload() {
     return {
-        name: form.elements.namedItem("name").value,
-        question: form.elements.namedItem("question").value,
-        ideal_answer: form.elements.namedItem("ideal_answer").value,
+        name: formField("name").value,
+        question: formField("question").value,
+        ideal_answer: formField("ideal_answer").value,
     };
+}
+
+function formField(name) {
+    return document.getElementById("test-form").elements.namedItem(name);
 }
 
 async function submitTest(payload) {
@@ -364,6 +478,8 @@ async function submitTest(payload) {
     testing.results.delete(testing.editingId);
     testing.expanded.delete(testing.editingId);
 }
+
+// Deleting
 
 function setUpDeleteDialog() {
     const dialog = document.getElementById("confirm-dialog");
@@ -425,9 +541,19 @@ function iconButton(iconClass, label, styleClass, onClick, disabled = false) {
     button.className = `btn btn-sm ${styleClass}`;
     button.disabled = disabled;
     button.setAttribute("aria-label", label);
+    if (label) {
+        button.title = label;
+    }
     button.append(icon(iconClass));
     button.addEventListener("click", onClick);
     return button;
+}
+
+function spinner() {
+    const element = document.createElement("span");
+    element.className = "spinner-border spinner-border-sm";
+    element.setAttribute("aria-hidden", "true");
+    return element;
 }
 
 function icon(iconClass) {
@@ -463,6 +589,11 @@ function toggleInSet(set, value, include) {
     } else {
         set.delete(value);
     }
+}
+
+// Scores are 0 to 1 similarities rounded to three places, so one decimal place shows them exactly.
+function asPercent(score) {
+    return `${Number((score * 100).toFixed(1))}%`;
 }
 
 function plural(count, noun) {

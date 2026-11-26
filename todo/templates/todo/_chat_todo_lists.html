@@ -1,0 +1,5 @@
+{% for todo_list in todo_lists %}
+	{% include "todo/_todo_list.html" with compact=True %}
+{% empty %}
+	<p class="todo-panel-empty">No todo lists from this chat yet. When a reply lists steps for you to take, they will appear here.</p>
+{% endfor %}

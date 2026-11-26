@@ -20,7 +20,7 @@ from map.services.chat_location_service import ChatLocationService
 from map.services.location_resolver import LocationResolver
 from proj3.interfaces.ai_model_interface import AIModelError, AIModelInterface
 from proj3.services.claude_ai_model import ClaudeAIModel
-from todo.services.todo_extractor import TodoExtractor
+from todo.services.todo_reply_analyzer import TodoReplyAnalyzer
 from todo.services.todo_service import TodoService
 
 logger = logging.getLogger(__name__)
@@ -46,7 +46,7 @@ class ChatService:
         self.__reply_generator = ReplyGenerator(
             self.__ai_model, retriever, prompt_builder, classifier
         )
-        self.__todo_service = todo_service or TodoService(TodoExtractor(self.__ai_model))
+        self.__todo_service = todo_service or TodoService(TodoReplyAnalyzer(self.__ai_model))
         self.__location_service = location_service or ChatLocationService(
             LocationResolver(self.__ai_model, retriever)
         )
@@ -58,14 +58,12 @@ class ChatService:
         started_at = timezone.now()
         generated = self.__generate_or_record_failure(chat, clean_message, user, started_at)
         reply = self.__assistant_message(generated)
-        self.__save_exchange(
-            chat, clean_message, reply, generated, self.__place_names(generated, user)
-        )
+        self.__save_exchange(chat, clean_message, reply, generated, user)
         self.__record(
             started_at, generated.timer, reply.response_time_ms, self.__outcome(generated)
         )
         self.__schedule_turn_processing(
-            user, chat.pk, clean_message, CitationExtractor.strip_markers(reply.content)
+            user, chat.pk, reply.pk, clean_message, CitationExtractor.strip_markers(reply.content)
         )
         return reply
 
@@ -169,17 +167,19 @@ class ChatService:
         # Only signed-in users can open the map, so guest turns save no locations.
         return generated.place_names if getattr(user, "is_authenticated", False) else ()
 
-    def __schedule_turn_processing(self, user, chat_id, user_message, assistant_message):
+    def __schedule_turn_processing(self, user, chat_id, reply_id, user_message, assistant_message):
         if not getattr(user, "is_authenticated", False):
             return
         thread = threading.Thread(
             target=self.__process_turn_in_background,
-            args=(user.pk, chat_id, user_message, assistant_message),
+            args=(user.pk, chat_id, reply_id, user_message, assistant_message),
             daemon=True,
         )
         thread.start()
 
-    def __process_turn_in_background(self, user_id, chat_id, user_message, assistant_message):
+    def __process_turn_in_background(
+        self, user_id, chat_id, reply_id, user_message, assistant_message
+    ):
         close_old_connections()
         try:
             # First, so map pins are not held up by memory and todo saving.
@@ -192,8 +192,8 @@ class ChatService:
                 user, user_message, assistant_message,
             )
             self.__run_logged(
-                "todo lists", user_id, self.__todo_service.save_from_reply,
-                user, assistant_message,
+                "todo lists", user_id, self.__todo_service.process_reply,
+                user, reply_id, user_message, assistant_message,
             )
         except Exception:
             logger.exception("Could not process the chat turn for user %s.", user_id)
@@ -207,13 +207,14 @@ class ChatService:
         except Exception:
             logger.exception("Could not save %s for user %s.", task_name, user_id)
 
-    def __save_exchange(self, chat, message, reply, generated, place_names):
+    def __save_exchange(self, chat, message, reply, generated, user):
         with transaction.atomic():
             chat.save()
             ChatMessage.objects.create(chat=chat, role=ChatMessage.Role.USER, content=message)
             reply.chat = chat
             reply.save()
             reply.add_citations(generated.cited_sources)
-            self.__location_service.add_pending(chat, reply, place_names)
+            self.__location_service.add_pending(chat, reply, self.__place_names(generated, user))
+            self.__todo_service.add_pending(user, reply)
             chat.save(update_fields=["updated_at"])
         return reply

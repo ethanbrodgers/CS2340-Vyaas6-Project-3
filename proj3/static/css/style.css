@@ -59,6 +59,7 @@
     width: 100%;
     flex-wrap: nowrap;
     margin-bottom: 0;
+    border-bottom: 0;
 }
 
 .auth-page {
@@ -232,25 +233,42 @@
 }
 
 .chat-page {
+    --chat-list-width: 18rem;
+    --side-panel-width: clamp(18rem, 30vw, 28rem);
+    --panel-slide: 250ms ease;
     display: grid;
     width: 100%;
     height: calc(100vh - 4rem);
     height: calc(100dvh - 4rem);
     min-height: 32rem;
-    grid-template-columns: minmax(15rem, 19rem) minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
     background: #fff;
 }
 
-.chat-page.map-enabled {
-    grid-template-columns: minmax(15rem, 19rem) minmax(0, 1fr) minmax(18rem, 28rem);
+/* Panels keep a fixed-size inside and slide by changing their outer size, so content does not reflow. */
+.chat-sidebar,
+.chat-side-panel {
+    min-height: 0;
+    overflow: hidden;
+    transition: width var(--panel-slide), height var(--panel-slide), border-color var(--panel-slide);
 }
 
 .chat-sidebar {
-    min-width: 0;
-    padding: 1rem;
-    overflow-y: auto;
+    width: var(--chat-list-width);
     border-right: 1px solid #d8dce0;
     background: #f5f6f7;
+}
+
+.chat-sidebar.is-collapsed {
+    width: 0;
+    border-right-color: transparent;
+}
+
+.chat-sidebar-content {
+    width: var(--chat-list-width);
+    height: 100%;
+    padding: 1rem;
+    overflow-y: auto;
 }
 
 .chat-sidebar-header {
@@ -344,22 +362,25 @@
     background: #fff;
 }
 
-.chat-map-panel {
+.chat-side-panel {
     display: flex;
-    min-width: 0;
-    min-height: 0;
+    width: 0;
     flex-direction: column;
-    overflow: hidden;
-    border-left: 1px solid #d8dce0;
+    border-left: 1px solid transparent;
     background: #f7f8f9;
 }
 
-.chat-map-panel[hidden] {
-    display: none;
+.chat-side-panel.is-open {
+    width: var(--side-panel-width);
+    border-left-color: #d8dce0;
+}
+
+.chat-side-panel > * {
+    flex: 0 0 auto;
+    width: var(--side-panel-width);
 }
 
 .map-content {
-    width: 100%;
     height: 100%;
     min-width: 0;
     min-height: 0;
@@ -556,7 +577,40 @@
     font-size: 1.125rem;
 }
 
-.map-toggle-button {
+.chat-header-actions {
+    display: flex;
+    flex: none;
+    gap: 0.5rem;
+}
+
+.chat-header-title {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.chat-list-toggle {
+    flex: none;
+    padding: 0.375rem 0.5rem;
+    border: 1px solid #d8dce0;
+    border-radius: 0.375rem;
+    background: #fff;
+    color: #3d4247;
+    line-height: 1;
+}
+
+.chat-list-toggle:hover,
+.chat-list-toggle[aria-expanded="false"] {
+    background: #f1f3f5;
+}
+
+.chat-list-toggle:focus-visible {
+    outline: 3px solid #287b75;
+    outline-offset: 2px;
+}
+
+.panel-toggle-button {
     display: inline-flex;
     flex: 0 0 auto;
     align-items: center;
@@ -568,12 +622,12 @@
     color: #fff;
 }
 
-.map-toggle-button[aria-pressed="true"] {
+.panel-toggle-button[aria-pressed="true"] {
     border-color: #123b61;
     background: #123b61;
 }
 
-.map-toggle-button:focus-visible {
+.panel-toggle-button:focus-visible {
     outline: 3px solid #287b75;
     outline-offset: 2px;
 }
@@ -616,7 +670,8 @@
 }
 
 .chat-message-warning,
-.chat-sources {
+.chat-sources,
+.chat-todo-note {
     margin: 0.5rem 0 0;
     font-size: 0.875rem;
     color: #5f6670;
@@ -642,6 +697,11 @@
     .spinner-border {
         animation-duration: 1.5s;
     }
+
+    .chat-sidebar,
+    .chat-side-panel {
+        transition: none;
+    }
 }
 
 .chat-sources-label {
@@ -649,13 +709,15 @@
     font-weight: 600;
 }
 
-.chat-sources ul {
+.chat-sources ul,
+.chat-todo-note ul {
     margin: 0;
     padding-left: 0;
     list-style: none;
 }
 
-.chat-sources a {
+.chat-sources a,
+.chat-todo-note a {
     color: #123b61;
     text-decoration: underline;
 }
@@ -727,20 +789,29 @@
         height: calc(100dvh - 4rem);
         min-height: 36rem;
         grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: 12rem minmax(24rem, 1fr);
+        grid-template-rows: auto minmax(24rem, 1fr) auto auto;
     }
 
-    .chat-page.map-enabled {
+    .chat-page.side-panel-open {
         height: auto;
         min-height: 44rem;
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: 12rem minmax(24rem, 1fr) 22rem;
     }
 
-    .chat-map-panel {
-        grid-row: 3;
-        border-top: 1px solid #d8dce0;
+    .chat-side-panel {
+        width: auto;
+        height: 0;
+        border-top: 1px solid transparent;
         border-left: 0;
+    }
+
+    .chat-side-panel.is-open {
+        width: auto;
+        height: 22rem;
+        border-top-color: #d8dce0;
+    }
+
+    .chat-side-panel > * {
+        width: auto;
     }
 
     .map-content {
@@ -752,10 +823,22 @@
     }
 
     .chat-sidebar {
-        padding: 0.75rem;
-        overflow: hidden;
+        width: auto;
+        height: 12rem;
         border-right: 0;
         border-bottom: 1px solid #d8dce0;
+    }
+
+    .chat-sidebar.is-collapsed {
+        width: auto;
+        height: 0;
+        border-bottom-color: transparent;
+    }
+
+    .chat-sidebar-content {
+        width: auto;
+        padding: 0.75rem;
+        overflow: hidden;
     }
 
     .chat-sidebar-header {
@@ -775,7 +858,7 @@
         padding: 0.75rem 1rem;
     }
 
-    .map-toggle-button {
+    .panel-toggle-button {
         gap: 0.375rem;
         padding: 0.375rem 0.5rem;
         font-size: 0.875rem;
@@ -919,4 +1002,51 @@
     display: block;
     margin-bottom: 0.5rem;
     font-size: 2rem;
+}
+
+.todo-panel-content {
+    height: 100%;
+    padding: 1rem;
+    overflow: auto;
+}
+
+.todo-panel-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+}
+
+.todo-panel-header h1 {
+    margin: 0;
+    font-size: 1.125rem;
+}
+
+.todo-panel-header a {
+    font-size: 0.875rem;
+}
+
+.todo-panel-status,
+.todo-panel-empty {
+    color: #5f6670;
+    font-size: 0.875rem;
+}
+
+.todo-panel-status:empty {
+    display: none;
+}
+
+/* Overrides the mb-4 utility the shared list template uses on the Todo page. */
+.todo-panel-content .todo-list {
+    margin-bottom: 0.75rem !important;
+}
+
+.todo-panel-content .todo-list-header h2 {
+    font-size: 1rem;
+}
+
+.todo-panel-content .todo-item {
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
 }

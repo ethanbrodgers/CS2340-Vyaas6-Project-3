@@ -97,6 +97,24 @@ class DiagnosticsServiceTests(TestCase):
         self.assertEqual(snapshot["series"][0]["p95_total_ms"], 300)
         self.assertIsNone(DiagnosticsService().snapshot(1)["totals"]["within_target_count"])
 
+    def test_all_time_starts_on_the_first_recorded_day(self):
+        now = timezone.now()
+        self.__record(now, 100, QueryDiagnostic.Outcome.SUCCEEDED)
+        self.__record(now - timedelta(days=40), 900, QueryDiagnostic.Outcome.SUCCEEDED)
+
+        snapshot = DiagnosticsService().snapshot(None)
+        first_day = (now - timedelta(days=40)).astimezone(dt_timezone.utc).date()
+
+        self.assertEqual(snapshot["days"], 41)
+        self.assertEqual(snapshot["series"][0]["date"], first_day.isoformat())
+        self.assertEqual(snapshot["totals"]["query_count"], 2)
+
+    def test_all_time_without_attempts_covers_today_only(self):
+        snapshot = DiagnosticsService().snapshot(None)
+
+        self.assertEqual(snapshot["days"], 1)
+        self.assertEqual(snapshot["totals"]["query_count"], 0)
+
     def test_non_positive_day_count_raises(self):
         for days in (0, -3, True, 2.5, "2"):
             with self.subTest(days=days):
