@@ -6,9 +6,10 @@ from django.test import TestCase
 from django.urls import reverse
 
 from accounts.models import UserProfile
-from proj3.interfaces.ai_model_interface import AIModelConfigurationError
+from proj3.interfaces.ai_model_interface import AIModelConfigurationError, AIModelError
 from testing.models import ChatTest
-from testing.tests.support import create_user, save_chat_test
+from testing.services.draft_answer_service import DraftAnswerService
+from testing.tests.support import FakeReplyGenerator, create_user, save_chat_test
 
 VALID = {"name": "Deadline", "question": "When is the deadline?", "ideal_answer": "60 days."}
 
@@ -22,6 +23,7 @@ class TestingApiAccessTests(TestCase):
             ("put", reverse("testing:test_api", args=[self.test.pk])),
             ("delete", reverse("testing:test_api", args=[self.test.pk])),
             ("post", reverse("testing:run_api")),
+            ("post", reverse("testing:draft_answer_api")),
         ]
 
     def test_user_role_is_forbidden_on_every_route(self):
@@ -114,3 +116,59 @@ class TestingApiTests(TestCase):
 
     def __post(self, url, payload):
         return self.client.post(url, data=json.dumps(payload), content_type="application/json")
+
+
+class DraftAnswerApiTests(TestCase):
+    def setUp(self):
+        self.client.force_login(create_user("dev", UserProfile.DEVELOPER))
+        self.url = reverse("testing:draft_answer_api")
+
+    def test_returns_the_answer_without_citation_markers(self):
+        reply = "Apply within 60 days [1].  \n\n\n\nCall FEMA [2, 3]."
+        generator = FakeReplyGenerator({"When?": reply})
+
+        response = self.__draft({"question": "  When?  "}, generator)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"answer": "Apply within 60 days.\n\nCall FEMA."})
+        self.assertEqual(generator.calls, [("When?", [], None)])
+        self.assertFalse(ChatTest.objects.exists())
+
+    def test_empty_question_gets_400_without_generating(self):
+        generator = FakeReplyGenerator({})
+
+        response = self.__draft({"question": "   "}, generator)
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["error"], "Question must not be empty.")
+        self.assertEqual(generator.calls, [])
+
+    def test_too_long_question_gets_400(self):
+        response = self.__draft({"question": "a" * 4001}, FakeReplyGenerator({}))
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("4000 character limit", response.json()["error"])
+
+    def test_model_error_gets_502_with_a_clear_message(self):
+        generator = FakeReplyGenerator({"When?": AIModelError("The model timed out.")})
+
+        with self.assertLogs("testing.services.draft_answer_service", level="WARNING"):
+            response = self.__draft({"question": "When?"}, generator)
+
+        self.assertEqual(response.status_code, 502)
+        self.assertIn("could not generate an answer", response.json()["error"])
+        self.assertNotIn("timed out", response.json()["error"])
+
+    def test_configuration_error_gets_503(self):
+        generator = FakeReplyGenerator({"When?": AIModelConfigurationError("ANTHROPIC_MODEL")})
+
+        response = self.__draft({"question": "When?"}, generator)
+
+        self.assertEqual(response.status_code, 503)
+        self.assertNotIn("ANTHROPIC", response.json()["error"])
+
+    def __draft(self, payload, generator):
+        with patch("testing.views.DraftAnswerService", lambda: DraftAnswerService(generator)):
+            return self.client.post(
+                self.url, data=json.dumps(payload), content_type="application/json"
+            )

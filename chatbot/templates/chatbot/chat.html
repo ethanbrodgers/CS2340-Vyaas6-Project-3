@@ -10,36 +10,9 @@
 
 {% block content %}
 <main class="chat-page">
-    <aside class="chat-sidebar" aria-labelledby="chat-list-title">
-        <div class="chat-sidebar-header">
-            <h1 id="chat-list-title">Chats</h1>
-            <button id="chat-new" class="chat-new-button" type="button" title="Start a new chat">
-                <i class="bi bi-plus-lg" aria-hidden="true"></i>
-                <span>New chat</span>
-            </button>
-        </div>
-        <p id="chat-list-status" class="chat-list-status" role="status" aria-live="polite">
-            Loading conversations...
-        </p>
-        <nav aria-label="Conversations">
-            <ul id="chat-conversations" class="chat-conversation-list"></ul>
-        </nav>
-    </aside>
+    {% include "chatbot/_chat_sidebar.html" %}
     <section class="chat-conversation" aria-labelledby="chat-title">
-        <header class="chat-header">
-            <h2 id="chat-title">Relocation support</h2>
-            <button
-                id="chat-map-toggle"
-                class="map-toggle-button"
-                type="button"
-                aria-pressed="false"
-                aria-controls="chat-map-panel"
-                title="Enable map"
-            >
-                <i class="bi bi-map" aria-hidden="true"></i>
-                <span>Enable map</span>
-            </button>
-        </header>
+        {% include "chatbot/_chat_header.html" %}
         <div id="chat-messages" class="chat-messages" aria-live="polite">
             <article class="chat-message chat-message-assistant">
                 <p class="chat-message-label">Assistant</p>
@@ -48,10 +21,19 @@
         </div>
         {% include "chatbot/_chat_form.html" %}
     </section>
-    <aside id="chat-map-panel" class="chat-map-panel" aria-label="Map section" hidden>
+    <aside id="chat-map-panel" class="chat-side-panel" aria-label="Map section" inert>
         {% include "map/_map.html" %}
     </aside>
+    {% if can_use_todo %}
+    <aside id="chat-todo-panel" class="chat-side-panel" aria-label="Todo section" inert
+        data-lists-url-template="{% url 'todo:chat_lists' 0 %}"
+        data-notes-url-template="{% url 'todo:chat_notes' 0 %}"
+        data-todo-page-url="{% url 'todo:page' %}">
+        {% include "todo/_todo_panel.html" %}
+    </aside>
+    {% endif %}
 </main>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous" defer></script>
-<script src="{% static 'chatbot/chat.js' %}?v=20261119d" defer></script>
+<script src="{% static 'js/todo_checklist.js' %}?v=20261125" defer></script>
+<script src="{% static 'chatbot/chat.js' %}?v=20261125" defer></script>
 {% endblock %}

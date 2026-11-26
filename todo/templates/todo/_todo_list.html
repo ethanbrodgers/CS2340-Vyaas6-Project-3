@@ -7,6 +7,13 @@
 				of <span class="todo-total-count">{{ todo_list.items.all|length }}</span> done
 			</p>
 		</div>
+		{% if compact %}
+		<button type="button" class="btn btn-sm btn-outline-danger todo-panel-delete" aria-label="Delete {{ todo_list.title }}"
+			data-url="{% url 'todo:list_api' todo_list.pk %}"
+			data-confirm-message="Delete the list &quot;{{ todo_list.title }}&quot; and all of its tasks?">
+			<i class="bi bi-trash" aria-hidden="true"></i>
+		</button>
+		{% else %}
 		<form method="post" action="{% url 'todo:delete_list' todo_list.pk %}" class="todo-delete-form"
 			data-confirm-message="Delete the list &quot;{{ todo_list.title }}&quot; and all of its tasks?">
 			{% csrf_token %}
@@ -14,6 +21,7 @@
 				<i class="bi bi-trash" aria-hidden="true"></i>
 			</button>
 		</form>
+		{% endif %}
 	</div>
 	<div class="progress todo-progress">
 		<div class="progress-bar bg-success todo-progress-bar" role="progressbar" aria-label="Tasks done"

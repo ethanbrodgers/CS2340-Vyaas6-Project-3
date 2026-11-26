@@ -25,7 +25,9 @@ class TimeWindow:
 
     @property
     def days(self):
-        """Return the window's length in whole days."""
+        """Return the window's length in whole days, or None when it covers all time."""
+        if self.length is None:
+            return None
         return self.length.days
 
 
@@ -58,11 +60,12 @@ class UsageWindows(WindowChoices):
 
 
 class PerformanceWindows(WindowChoices):
-    """The day ranges offered on the Performance page, counted in whole UTC days."""
+    """The ranges offered on the Performance page, counted in whole UTC days."""
 
     CHOICES = (
         TimeWindow("1", "Today", timedelta(days=1)),
         TimeWindow("7", "Last 7 days", timedelta(days=7)),
         TimeWindow("30", "Last 30 days", timedelta(days=30)),
+        TimeWindow("all", "All time", None),
     )
     DEFAULT_KEY = "7"

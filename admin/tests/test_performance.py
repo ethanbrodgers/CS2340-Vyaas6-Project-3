@@ -1,4 +1,6 @@
 # Verifies the responsiveness report, the editable target, and the Performance page routes.
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ImproperlyConfigured
 from django.test import SimpleTestCase, TestCase, override_settings
@@ -134,6 +136,21 @@ class PerformancePageTests(TestCase):
 
         self.assertContains(response, "No chat attempts were recorded today.")
         self.assertNotContains(response, "performance-chart-data")
+
+    def test_all_time_range_includes_old_attempts(self):
+        record_attempt(1200)
+        QueryDiagnostic.objects.update(started_at=timezone.now() - timedelta(days=90))
+
+        response = self.client.get(reverse("admin_tools:performance"), {"days": "all"})
+
+        self.assertContains(response, 'href="?days=all" aria-current="page"')
+        self.assertContains(response, "of answers (1 of 1)")
+        self.assertEqual(response.context["report"].totals["query_count"], 1)
+
+    def test_empty_all_time_range_shows_empty_state(self):
+        response = self.client.get(reverse("admin_tools:performance_summary"), {"days": "all"})
+
+        self.assertContains(response, "No chat attempts have been recorded yet.")
 
     def test_invalid_day_range_is_rejected(self):
         for days in ("abc", "0", "365"):

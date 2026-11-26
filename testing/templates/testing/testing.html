@@ -14,6 +14,7 @@
 	data-tests-url="{% url 'testing:tests_api' %}"
 	data-test-url="{% url 'testing:test_api' 0 %}"
 	data-run-url="{% url 'testing:run_api' %}"
+	data-draft-url="{% url 'testing:draft_answer_api' %}"
 >
 	<header class="dev-page-header">
 		<h1>Testing</h1>
@@ -29,5 +30,5 @@
 	{% include "testing/_test_form_dialog.html" %}
 	{% include "_confirm_dialog.html" with dialog_title="Delete test" confirm_label="Delete" %}
 </main>
-<script src="{% static 'testing/testing.js' %}?v=20261119-3" defer></script>
+<script src="{% static 'testing/testing.js' %}?v=20261125-2" defer></script>
 {% endblock %}

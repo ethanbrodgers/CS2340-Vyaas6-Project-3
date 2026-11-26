@@ -13,9 +13,10 @@ class DiagnosticsService:
     def snapshot(self, days, target_ms=None):
         """Return anonymized totals and one daily point per day in the window.
 
+        When `days` is None, the window covers all time, starting on the first recorded day.
         When `target_ms` is given, totals also count answers that arrived within it.
         """
-        day_count = self.__require_day_count(days)
+        day_count = self.__day_count(days)
         window_start = self.__window_start(day_count)
         attempts = self.__attempts_in_window(window_start, day_count)
         return {
@@ -25,14 +26,32 @@ class DiagnosticsService:
             "series": self.__series(window_start, day_count, attempts),
         }
 
+    def __day_count(self, days):
+        if days is None:
+            return self.__days_since_first_attempt()
+        return self.__require_day_count(days)
+
+    def __days_since_first_attempt(self):
+        first = (
+            QueryDiagnostic.objects.order_by("started_at")
+            .values_list("started_at", flat=True)
+            .first()
+        )
+        if first is None:
+            return 1
+        return max(1, (self.__today() - first.astimezone(dt_timezone.utc).date()).days + 1)
+
     def __require_day_count(self, days):
         if isinstance(days, bool) or not isinstance(days, int) or days < 1:
             raise ValueError("days must be a positive integer.")
         return days
 
     def __window_start(self, day_count):
-        today = timezone.now().astimezone(dt_timezone.utc).date()
-        return today - timedelta(days=day_count - 1)
+        return self.__today() - timedelta(days=day_count - 1)
+
+    @staticmethod
+    def __today():
+        return timezone.now().astimezone(dt_timezone.utc).date()
 
     def __attempts_in_window(self, window_start, day_count):
         start = self.__utc_midnight(window_start)

@@ -1,6 +1,9 @@
-// Sends chat messages to the Django API and displays the conversation and a map of its places.
+// Sends chat messages to the Django API and displays the conversation, a map of its places, and its todo lists.
 const MAX_LOCATION_CHECKS = 15;
 const LOCATION_CHECK_INTERVAL_MS = 2000;
+// Todo lists are saved after the reply arrives, so the page keeps checking for up to 90 seconds.
+const MAX_TODO_CHECKS = 45;
+const TODO_CHECK_INTERVAL_MS = 2000;
 const LOCATION_STATUSES = ["pending", "located", "not_found", "failed"];
 const UNPLACED_STATUSES = ["not_found", "failed"];
 const CONTINENTAL_US_BOUNDS = [[24.4, -125.0], [49.4, -66.9]];
@@ -41,7 +44,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const newChat = document.getElementById("chat-new");
     const mapToggle = document.getElementById("chat-map-toggle");
     const mapPanel = document.getElementById("chat-map-panel");
+    const todoToggle = document.getElementById("chat-todo-toggle");
+    const todoPanel = document.getElementById("chat-todo-panel");
     const chatPage = document.querySelector(".chat-page");
+    const chatSidebar = document.getElementById("chat-sidebar");
+    const chatListToggle = document.getElementById("chat-list-toggle");
     const mapElements = {
         container: document.getElementById("chat-map"),
         loading: document.getElementById("chat-map-loading"),
@@ -62,6 +69,8 @@ document.addEventListener("DOMContentLoaded", () => {
         || !(mapToggle instanceof HTMLButtonElement)
         || !(mapPanel instanceof HTMLElement)
         || !(chatPage instanceof HTMLElement)
+        || !(chatSidebar instanceof HTMLElement)
+        || !(chatListToggle instanceof HTMLButtonElement)
         || !(submit instanceof HTMLButtonElement)
         || !(mapElements.container instanceof HTMLDivElement)
         || !(mapElements.loading instanceof HTMLDivElement)
@@ -83,21 +92,55 @@ document.addEventListener("DOMContentLoaded", () => {
     let renderedLocations = null;
     let shownConversationId = null;
 
-    mapToggle.addEventListener("click", () => {
-        const isEnabled = mapToggle.getAttribute("aria-pressed") !== "true";
-        mapToggle.setAttribute("aria-pressed", String(isEnabled));
-        mapPanel.hidden = !isEnabled;
-        chatPage.classList.toggle("map-enabled", isEnabled);
-        mapToggle.title = isEnabled ? "Disable map" : "Enable map";
-        mapToggle.querySelector("span").textContent = isEnabled ? "Disable map" : "Enable map";
-        if (isEnabled) {
+    chatListToggle.addEventListener("click", () => {
+        const isExpanded = chatListToggle.getAttribute("aria-expanded") !== "true";
+        chatListToggle.setAttribute("aria-expanded", String(isExpanded));
+        chatSidebar.classList.toggle("is-collapsed", !isExpanded);
+        chatSidebar.inert = !isExpanded;
+    });
+
+    // Absent for accounts that do not keep todo lists.
+    const todoView = createTodoView(form, todoPanel, messages);
+    const sidePanels = [{
+        toggle: mapToggle,
+        panel: mapPanel,
+        onOpen: () => {
             showMap();
             refreshLocations(conversationId);
-        } else {
+        },
+        onClose: () => {
             locationRequest += 1;
             hideMapLoading();
+        },
+    }];
+    if (todoView !== null && todoToggle instanceof HTMLButtonElement) {
+        sidePanels.push({
+            toggle: todoToggle,
+            panel: todoPanel,
+            onOpen: () => todoView.refreshLists(),
+            onClose: () => {},
+        });
+    }
+    for (const entry of sidePanels) {
+        entry.toggle.addEventListener("click", () => toggleSidePanel(entry));
+    }
+
+    // Only one side panel is open at a time, so the conversation keeps enough room.
+    function toggleSidePanel(entry) {
+        const isOpening = !isSidePanelOpen(entry.panel);
+        for (const other of sidePanels) {
+            if (other !== entry && isSidePanelOpen(other.panel)) {
+                setSidePanel(other, false);
+            }
         }
-    });
+        setSidePanel(entry, isOpening);
+    }
+
+    function setSidePanel(entry, isOpen) {
+        entry.toggle.setAttribute("aria-pressed", String(isOpen));
+        setSidePanelOpen(entry.panel, chatPage, isOpen);
+        (isOpen ? entry.onOpen : entry.onClose)();
+    }
 
     function showMap() {
         if (locationMap === null) {
@@ -122,7 +165,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function refreshLocations(id) {
-        if (mapPanel.hidden) {
+        if (!isSidePanelOpen(mapPanel)) {
             return;
         }
         if (!Number.isInteger(id) || id < 1) {
@@ -206,6 +249,7 @@ document.addEventListener("DOMContentLoaded", () => {
         viewVersion += 1;
         conversationId = null;
         clearLocations();
+        todoView?.showChat(null);
         status.textContent = "";
         status.classList.remove("chat-status-error");
         showWelcomeMessage(messages);
@@ -255,6 +299,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         const selectedId = Number(button.dataset.conversationId);
         refreshLocations(selectedId);
+        todoView?.showChat(selectedId);
         await selectConversation(
             form,
             selectedId,
@@ -269,6 +314,10 @@ document.addEventListener("DOMContentLoaded", () => {
             () => viewVersion,
             (items) => { conversations = items; },
         );
+        // Footnotes attach to rendered replies, so they load once the messages are shown.
+        if (conversationId === selectedId) {
+            todoView?.watch(selectedId);
+        }
     });
 
     input.addEventListener("keydown", (event) => {
@@ -309,9 +358,11 @@ document.addEventListener("DOMContentLoaded", () => {
                     messages,
                     result.message.sources,
                     result.message.warning,
+                    result.message.id,
                 );
                 status.textContent = "";
                 refreshLocations(conversationId);
+                todoView?.watch(conversationId);
             }
             conversations = await loadConversations(
                 form,
@@ -364,6 +415,17 @@ async function loadConversations(form, list, status, activeConversationId) {
             : "Conversations could not be loaded.";
         return [];
     }
+}
+
+// The panel stays in the layout while closed so its width can animate; inert keeps it out of tab order.
+function setSidePanelOpen(panel, page, isOpen) {
+    panel.classList.toggle("is-open", isOpen);
+    panel.inert = !isOpen;
+    page.classList.toggle("side-panel-open", isOpen);
+}
+
+function isSidePanelOpen(panel) {
+    return panel.classList.contains("is-open");
 }
 
 // Enter sends; Shift+Enter inserts a newline; IME composition is left alone.
@@ -480,6 +542,7 @@ async function selectConversation(
                 messages,
                 message.sources,
                 message.warning,
+                message.id,
             );
         }
         status.textContent = "";
@@ -578,9 +641,12 @@ function isSameSiteUrlOrNull(url) {
     return typeof url === "string" && url.startsWith("/") && !url.startsWith("//");
 }
 
-function appendMessage(role, content, container, sources = [], warning = null) {
+function appendMessage(role, content, container, sources = [], warning = null, id = null) {
     const message = document.createElement("article");
     message.className = `chat-message chat-message-${role}`;
+    if (Number.isInteger(id)) {
+        message.dataset.messageId = String(id);
+    }
     const label = document.createElement("p");
     label.className = "chat-message-label";
     label.textContent = role === "user" ? "You" : "Assistant";
@@ -874,4 +940,221 @@ function hasValidCoordinates(location) {
 
 function isCoordinate(value, limit) {
     return typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= limit;
+}
+
+// Todo panel and footnotes
+
+function createTodoView(form, panel, messages) {
+    if (!(panel instanceof HTMLElement)) {
+        return null;
+    }
+    const elements = {
+        status: document.getElementById("todo-panel-status"),
+        lists: document.getElementById("todo-panel-lists"),
+    };
+    // Each counter is incremented to cancel earlier loads, like the map's location requests.
+    const state = { chatId: null, notesRequest: 0, listsRequest: 0, notesKey: null };
+
+    elements.lists.addEventListener("change", (event) => {
+        if (event.target instanceof HTMLInputElement && event.target.classList.contains("todo-toggle")) {
+            TodoChecklist.saveToggle(event.target, getCsrfToken(form));
+        }
+    });
+    elements.lists.addEventListener("click", (event) => {
+        const button = event.target instanceof Element ? event.target.closest(".todo-panel-delete") : null;
+        if (button instanceof HTMLButtonElement) {
+            removeList(button);
+        }
+    });
+
+    function showChat(id) {
+        state.chatId = id;
+        state.notesRequest += 1;
+        state.notesKey = null;
+        elements.lists.replaceChildren();
+        if (!Number.isInteger(id)) {
+            refreshLists();
+            return;
+        }
+        if (isSidePanelOpen(panel)) {
+            showTodoLoading(elements.status, "Loading todo lists...");
+        }
+    }
+
+    function watch(id) {
+        state.chatId = id;
+        state.notesRequest += 1;
+        pollNotes(id, state.notesRequest, 0);
+    }
+
+    async function pollNotes(id, request, attempt) {
+        let result;
+        try {
+            result = await fetchTodoNotes(panel, id);
+        } catch (error) {
+            if (request === state.notesRequest) {
+                elements.status.textContent = error.message;
+            }
+            return;
+        }
+        if (request !== state.notesRequest) {
+            return;
+        }
+        showTodoNotes(messages, result.notes, panel.dataset.todoPageUrl);
+        updateListsIfChanged(result.notes);
+        if (result.pending && attempt < MAX_TODO_CHECKS) {
+            window.setTimeout(() => {
+                if (request === state.notesRequest) {
+                    pollNotes(id, request, attempt + 1);
+                }
+            }, TODO_CHECK_INTERVAL_MS);
+        }
+    }
+
+    function updateListsIfChanged(notes) {
+        const key = JSON.stringify(notes);
+        if (key !== state.notesKey) {
+            state.notesKey = key;
+            refreshLists();
+        }
+    }
+
+    async function refreshLists() {
+        const id = state.chatId;
+        if (!isSidePanelOpen(panel)) {
+            return;
+        }
+        if (!Number.isInteger(id)) {
+            elements.lists.replaceChildren();
+            elements.status.textContent = "No todo lists from this chat yet.";
+            return;
+        }
+        state.listsRequest += 1;
+        const request = state.listsRequest;
+        if (elements.lists.childElementCount === 0) {
+            showTodoLoading(elements.status, "Loading todo lists...");
+        }
+        let html;
+        try {
+            html = await fetchTodoLists(panel, id);
+        } catch (error) {
+            if (request === state.listsRequest) {
+                elements.status.textContent = error.message;
+            }
+            return;
+        }
+        if (request === state.listsRequest && id === state.chatId) {
+            // Rendered by Django's escaping templates from this site's own endpoint.
+            elements.lists.innerHTML = html;
+            elements.status.textContent = "";
+        }
+    }
+
+    async function removeList(button) {
+        if (!window.confirm(button.dataset.confirmMessage)) {
+            return;
+        }
+        button.disabled = true;
+        try {
+            await deleteTodoList(form, button.dataset.url);
+        } catch (error) {
+            button.disabled = false;
+            window.alert(error.message);
+            return;
+        }
+        refreshLists();
+        watch(state.chatId);
+    }
+
+    return { showChat, watch, refreshLists };
+}
+
+function showTodoLoading(status, text) {
+    status.replaceChildren(createSpinner(), ` ${text}`);
+}
+
+async function fetchTodoLists(panel, id) {
+    const response = await fetch(todoUrl(panel.dataset.listsUrlTemplate, id), {
+        headers: { "Accept": "text/html" },
+    });
+    if (!response.ok) {
+        throw new Error("Todo lists could not be loaded.");
+    }
+    return response.text();
+}
+
+async function fetchTodoNotes(panel, id) {
+    const response = await fetch(todoUrl(panel.dataset.notesUrlTemplate, id), {
+        headers: { "Accept": "application/json" },
+    });
+    const result = await parseResponse(response);
+    if (!response.ok) {
+        throw new Error((result && result.error) || "Todo updates could not be loaded.");
+    }
+    if (!isValidTodoNotesResult(result, id)) {
+        throw new Error("Todo updates returned an unexpected response.");
+    }
+    return result;
+}
+
+async function deleteTodoList(form, url) {
+    const response = await fetch(url, {
+        method: "DELETE",
+        headers: { "Accept": "application/json", "X-CSRFToken": getCsrfToken(form) },
+    });
+    const result = await parseResponse(response);
+    if (!response.ok || !result || result.deleted !== true) {
+        throw new Error((result && result.error) || "The todo list could not be deleted.");
+    }
+}
+
+function todoUrl(template, id) {
+    return template.replace("/conversations/0/", `/conversations/${id}/`);
+}
+
+function isValidTodoNotesResult(result, id) {
+    return result !== null
+        && typeof result === "object"
+        && result.conversation_id === id
+        && typeof result.pending === "boolean"
+        && Array.isArray(result.notes)
+        && result.notes.every(isValidTodoNote);
+}
+
+function isValidTodoNote(note) {
+    return note !== null
+        && typeof note === "object"
+        && Number.isInteger(note.message_id)
+        && Array.isArray(note.lines)
+        && note.lines.every((line) => typeof line === "string");
+}
+
+function showTodoNotes(container, notes, todoPageUrl) {
+    container.querySelectorAll(".chat-todo-note").forEach((note) => note.remove());
+    for (const note of notes) {
+        const message = container.querySelector(`[data-message-id="${note.message_id}"]`);
+        if (message !== null) {
+            message.append(createTodoNote(note.lines, todoPageUrl));
+        }
+    }
+}
+
+// Built from text nodes only, since list titles and task names come from model output.
+function createTodoNote(lines, todoPageUrl) {
+    const section = document.createElement("div");
+    section.className = "chat-todo-note";
+    const heading = document.createElement("p");
+    heading.className = "chat-sources-label";
+    heading.textContent = "Todos";
+    const list = document.createElement("ul");
+    for (const line of lines) {
+        const item = document.createElement("li");
+        item.textContent = line;
+        list.append(item);
+    }
+    const link = document.createElement("a");
+    link.href = todoPageUrl;
+    link.textContent = "View todo lists";
+    section.append(heading, list, link);
+    return section;
 }

@@ -15,7 +15,6 @@ class AdminPageAccessTests(TestCase):
             "log": "Usage Log",
             "performance": "Performance",
             "database": "Database",
-            "config": "Configuration",
         }
         for page_name, page_title in page_titles.items():
             self.assertContains(dashboard, reverse(f"admin_tools:{page_name}"))
@@ -24,18 +23,16 @@ class AdminPageAccessTests(TestCase):
             self.assertTemplateUsed(response, f"admin/{page_name}.html")
             self.assertContains(response, f"<h1>{page_title}</h1>")
 
-    def test_developer_sees_only_database_and_config(self):
+    def test_developer_sees_only_database(self):
         developer = self.__create_user("page-developer", UserProfile.DEVELOPER)
         self.client.force_login(developer)
 
         dashboard = self.client.get(reverse("dashboard"))
 
         self.assertContains(dashboard, reverse("admin_tools:database"))
-        self.assertContains(dashboard, reverse("admin_tools:config"))
         self.assertNotContains(dashboard, reverse("admin_tools:log"))
         self.assertNotContains(dashboard, reverse("admin_tools:performance"))
         self.assertEqual(self.client.get(reverse("admin_tools:database")).status_code, 200)
-        self.assertEqual(self.client.get(reverse("admin_tools:config")).status_code, 200)
         self.assertEqual(self.client.get(reverse("admin_tools:log")).status_code, 403)
         self.assertEqual(self.client.get(reverse("admin_tools:performance")).status_code, 403)
 
@@ -45,7 +42,7 @@ class AdminPageAccessTests(TestCase):
 
         dashboard = self.client.get(reverse("chatbot:page"))
 
-        for page_name in ("log", "performance", "database", "config"):
+        for page_name in ("log", "performance", "database"):
             self.assertNotContains(dashboard, reverse(f"admin_tools:{page_name}"))
             self.assertEqual(self.client.get(reverse(f"admin_tools:{page_name}")).status_code, 403)
 
@@ -96,5 +93,5 @@ class UsageLogTests(TestCase):
     def test_dashboard_shows_tab_cards_for_role(self):
         response = self.client.get(reverse("dashboard"))
 
-        self.assertContains(response, "dashboard-tab-card", count=5)
+        self.assertContains(response, "dashboard-tab-card", count=4)
         self.assertContains(response, "bi-speedometer2")
