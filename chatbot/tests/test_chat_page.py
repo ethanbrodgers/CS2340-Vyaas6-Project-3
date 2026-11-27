@@ -26,6 +26,7 @@ class ChatPageTests(TestCase):
         self.assertContains(response, 'id="chat-todo-panel"')
         self.assertContains(response, 'data-notes-url-template="/todo/conversations/0/notes/"')
         self.assertContains(response, 'id="chat-list-toggle"')
+        self.assertContains(response, 'class="chat-list-toggle-label">Chats</span>')
         self.assertContains(response, "<span>Map</span>")
 
     def test_developer_account_has_no_todo_panel(self):
