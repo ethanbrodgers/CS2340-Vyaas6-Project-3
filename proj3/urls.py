@@ -27,6 +27,7 @@ urlpatterns = [
     path("", include("chatbot.urls")),
     path("documents/", include("documents.urls")),
     path("todo/", include("todo.urls")),
+    path("settings/", include("settings.urls")),
     path("admin-tools/", include("admin.urls")),
     path("testing/", include("testing.urls")),
     path("map/", include("map.urls")),

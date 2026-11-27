@@ -7,14 +7,11 @@ class ChatPromptBuilder:
 
     __BASE_PROMPT = (
         "You help people think through relocation after natural disasters. "
-        "Give clear, practical, empathetic answers. Keep answers concise by "
-        "default (2-3 sentences, plus any closing sentence the instructions "
-        "below ask for); write more only when the user explicitly asks for "
-        "more detail or asks you to write something, such as a letter or "
-        "checklist. If the user asks about something "
+        "Give clear, practical, empathetic answers. If the user asks about something "
         "unrelated to disasters or relocation, first say in one sentence "
         "that you are here to help with relocation after natural disasters, "
-        "then give a brief answer. Do not claim to know current conditions or official "
+        "then answer within the length limit in these instructions. Do not claim "
+        "to know current conditions or official "
         "instructions unless they are provided. For immediate danger, direct "
         "the user to local emergency services. The chat shows plain text, so "
         "do not use Markdown or other formatting: no asterisks for bold or "
@@ -74,17 +71,23 @@ class ChatPromptBuilder:
         "the map on its own."
     )
 
-    def build(self, source_set, question_type):
+    def build(self, source_set, question_type, address_instruction, length_instruction):
         """Return the full system prompt for this kind of question and these sources."""
         return "\n\n".join(
             [
-                self.__BASE_PROMPT,
+                *self.__preferences(address_instruction, length_instruction),
                 question_type.instructions,
                 self.__EARLIER_REPLIES_NOTE,
                 self.__source_section(source_set),
                 self.__PLACE_LIST_RULES,
             ]
         )
+
+    def __preferences(self, address_instruction, length_instruction):
+        sections = [self.__BASE_PROMPT, length_instruction]
+        if address_instruction:
+            sections.insert(1, address_instruction)
+        return sections
 
     def __source_section(self, source_set):
         if not source_set.available:

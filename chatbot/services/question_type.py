@@ -51,22 +51,21 @@ _OFFER_MORE_DETAIL = (
 
 _INSTRUCTIONS = {
     QuestionType.GENERAL: (
-        "This message is a general question. Answer in two to three sentences "
-        "of plain text with no list, covering only the most important point or "
-        "next step. " + _OFFER_MORE_DETAIL
+        "This message is a general question. Give a direct answer in plain text "
+        "with no list, covering the most important point or next step. "
+        + _OFFER_MORE_DETAIL
     ),
     QuestionType.FACTUAL: (
-        "This message asks for a specific fact. Answer in one to three "
-        "sentences, leading with the fact itself. Cite the exact source for "
-        "every fact. If the passages do not state the fact, say so instead of "
-        "estimating it. " + _OFFER_MORE_DETAIL
+        "This message asks for a specific fact. Lead with the fact itself. "
+        "Cite the exact source for every fact. If the passages do not state "
+        "the fact, say so instead of estimating it. " + _OFFER_MORE_DETAIL
     ),
     QuestionType.EXPLANATION: (
-        "The user explicitly asked for an explanation or more detail, so give "
-        "a fuller answer. Write short paragraphs in plain language, covering "
-        "the reasons or steps in the order they happen. Use a short numbered "
-        "list only for a sequence of steps, with one or two sentences per step. "
-        "Point out anything the user should check or prepare."
+        "The user explicitly asked for an explanation or more detail. Write "
+        "short paragraphs in plain language, covering the reasons or steps in "
+        "the order they happen. Use a short numbered list only for a sequence "
+        "of steps, with one or two sentences per step. Point out anything the "
+        "user should check or prepare."
     ),
     QuestionType.CREATIVE: (
         "This message asks you to write or reshape something, such as a "
@@ -74,6 +73,6 @@ _INSTRUCTIONS = {
         "ready for the user to use, with a sentence of context at most. Facts "
         "inside it, such as deadlines, amounts, and program names, must still "
         "come from the passages and be cited. Use placeholders like [your name] "
-        "for details you do not know. Keep it short and readable."
+        "for details you do not know."
     ),
 }

@@ -5,6 +5,7 @@ from django.db import models
 from django.urls import reverse
 
 from documents.services.text_normalizer import TextNormalizer
+from settings.models import UserSettings
 
 
 class Document(models.Model):
@@ -179,10 +180,19 @@ class MemoryDocument(Document):
         raise NotImplementedError
 
     def available_to(self, user):
-        """Return True when this memory belongs to the authenticated user."""
+        """Return True when this memory belongs to the account and chat memory is on."""
+        if not self.__owned_by(user):
+            return False
+        return self.__memory_is_enabled(user)
+
+    def __owned_by(self, user):
         if not getattr(user, "is_authenticated", False):
             return False
         return user.pk == self.user_id
+
+    @staticmethod
+    def __memory_is_enabled(user):
+        return UserSettings.memory_enabled_for(user)
 
     def is_memory(self):
         """Return True because this document is a chat memory."""

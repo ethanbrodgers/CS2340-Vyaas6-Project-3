@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block html_class %}text-size-{{ text_size }}{% endblock %}
+
+{% block title %}Settings{% endblock %}
+
+{% block content %}
+<main class="container py-4">
+    <h1>Settings</h1>
+    {% include "_messages.html" %}
+    <form method="post" action="{% url 'settings:page' %}">
+        {% csrf_token %}
+        {% for field in form %}
+        <div class="form-group">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            <p class="small text-muted">{{ field.help_text }}</p>
+            {% include "_field_errors.html" with errors=field.errors %}
+        </div>
+        {% endfor %}
+        <button type="submit" class="btn btn-primary">Save</button>
+    </form>
+</main>
+{% endblock %}
