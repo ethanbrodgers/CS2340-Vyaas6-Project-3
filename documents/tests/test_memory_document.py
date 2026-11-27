@@ -4,6 +4,7 @@ from django.test import TestCase
 
 from documents.models import Document, MemoryDocument
 from documents.tests.support import save_text_document
+from settings.models import UserSettings
 
 
 class MemoryDocumentTests(TestCase):
@@ -22,6 +23,24 @@ class MemoryDocumentTests(TestCase):
         self.assertFalse(document.available_to(self.__user("other")))
         self.assertFalse(document.available_to(AnonymousUser()))
         self.assertFalse(document.available_to(None))
+
+    def test_chat_memory_setting_gates_the_owner(self):
+        owner = self.__user("owner")
+        document = self.__memory(owner)
+
+        self.assertTrue(document.available_to(owner))
+
+        row = UserSettings.objects.create(
+            user=owner,
+            display_name=owner.username,
+            chat_memory=False,
+        )
+        self.assertFalse(document.available_to(owner))
+        self.assertTrue(MemoryDocument.objects.filter(pk=document.pk).exists())
+
+        row.chat_memory = True
+        row.save()
+        self.assertTrue(document.available_to(owner))
 
     def test_view_link_is_not_implemented(self):
         document = self.__memory(self.__user("owner"))

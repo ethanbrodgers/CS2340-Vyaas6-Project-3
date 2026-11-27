@@ -8,6 +8,7 @@ from django.test import TestCase
 from chatbot.errors import ChatMemoryError
 from chatbot.services.chat_memory import ChatMemory
 from documents.models import Fragment, MemoryDocument
+from settings.models import UserSettings
 from proj3.interfaces.ai_model_interface import AIModelInterface
 from proj3.interfaces.embedder_interface import EmbedderInterface
 
@@ -77,6 +78,27 @@ class ChatMemoryTests(TestCase):
         self.assertNotIn("Secret plan", prompt)
         self.assertNotIn("Atlanta", prompt)
         self.assertEqual(MemoryDocument.objects.filter(user=user).count(), 1)
+
+    def test_skips_saving_when_chat_memory_is_off(self):
+        user = self.__user("owner")
+        MemoryDocument.objects.create(
+            user=user,
+            title="Houston flood",
+            text="The user's Houston home flooded.",
+        )
+        UserSettings.objects.create(
+            user=user,
+            display_name=user.username,
+            chat_memory=False,
+        )
+        model = ScriptedModel(
+            json.dumps({"documents": [{"title": "Pets", "text": "The user has a dog."}]})
+        )
+
+        self.__extract(user, model, "I have a dog.")
+
+        self.assertEqual(model.calls, [])
+        self.assertEqual(MemoryDocument.objects.get().title, "Houston flood")
 
     def test_empty_document_list_saves_nothing(self):
         user = self.__user("owner")

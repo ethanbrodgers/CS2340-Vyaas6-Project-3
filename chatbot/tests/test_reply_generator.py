@@ -1,6 +1,7 @@
 # Verifies that ReplyGenerator produces a cited, typed reply without saving anything.
 from unittest.mock import patch
 
+from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase
 
 from chatbot.models import Chat
@@ -15,6 +16,7 @@ from chatbot.tests.support import (
     stub_fragment,
 )
 from proj3.interfaces.ai_model_interface import AIModelError
+from settings.models import UserSettings
 
 
 class ReplyGeneratorTests(TestCase):
@@ -32,6 +34,30 @@ class ReplyGeneratorTests(TestCase):
         self.assertEqual(reply.question_type, QuestionType.FACTUAL)
         self.assertIn(QuestionType.FACTUAL.instructions, model.calls[0][0])
         self.assertEqual(Chat.objects.count(), 0)
+
+    def test_prompt_uses_saved_name_and_length(self):
+        user = get_user_model().objects.create_user(username="ada", password="password")
+        UserSettings.objects.create(
+            user=user,
+            display_name="Ada",
+            response_length=UserSettings.DETAILED,
+        )
+        model = FakeAIModel("Apply soon [1].")
+
+        self.__generator(model).generate("Where do I apply?", [], user=user)
+
+        prompt = model.calls[0][0]
+        self.assertIn('call them "Ada"', prompt)
+        self.assertIn("Write at most 20 sentences", prompt)
+
+    def test_guest_prompt_uses_the_default_length_and_no_name(self):
+        model = FakeAIModel("Apply soon [1].")
+
+        self.__generator(model).generate("Where do I apply?", [], user=None)
+
+        prompt = model.calls[0][0]
+        self.assertIn("Write at most 10 sentences", prompt)
+        self.assertNotIn("call them", prompt)
 
     def test_follow_up_uses_previous_user_message(self):
         history = [

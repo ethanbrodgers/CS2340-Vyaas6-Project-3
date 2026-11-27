@@ -1050,3 +1050,15 @@
     padding: 0.5rem 0.75rem;
     font-size: 0.875rem;
 }
+
+html.text-size-small {
+    font-size: 87.5%;
+}
+
+html.text-size-medium {
+    font-size: 100%;
+}
+
+html.text-size-large {
+    font-size: 125%;
+}

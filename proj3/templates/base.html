@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="{% block html_class %}{% endblock %}">
 <head>
     {% load static %}
     <meta charset="UTF-8">
@@ -36,6 +36,9 @@
                             <a class="nav-link" href="{% url tab.url_name %}">{{ tab.name }}</a>
                         </li>
                         {% endfor %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'settings:page' %}">Settings</a>
+                        </li>
                         <li class="nav-item app-logout-item ml-auto">
                             <form method="post" action="{% url 'logout' %}">
                                 {% csrf_token %}

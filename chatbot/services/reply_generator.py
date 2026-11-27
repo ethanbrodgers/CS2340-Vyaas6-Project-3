@@ -16,6 +16,8 @@ from chatbot.services.reply_timer import ReplyTimer
 from chatbot.services.source_set import SourceSet
 from chatbot.services.vector_db_retriever import VectorDBRetriever
 from proj3.interfaces.ai_model_interface import AIModelError, AIModelInterface
+from settings.models import UserSettings
+from settings.services.user_settings_service import UserSettingsService
 
 logger = logging.getLogger(__name__)
 
@@ -62,7 +64,7 @@ class ReplyGenerator:
         with timer.timing(ReplyTimer.GENERATION):
             question_type = self.__classifier.classify(message, previous)
             content, cited_sources, place_names = self.__write_reply(
-                message, history, source_set, question_type
+                message, history, source_set, question_type, user
             )
         return GeneratedReply(
             content, cited_sources, source_set, question_type, timer, tuple(place_names)
@@ -88,8 +90,8 @@ class ReplyGenerator:
             logger.warning("Answering without reference documents because search failed.")
             return SourceSet.unavailable()
 
-    def __write_reply(self, message, history, source_set, question_type):
-        system_prompt = self.__prompt_builder.build(source_set, question_type)
+    def __write_reply(self, message, history, source_set, question_type, user):
+        system_prompt = self.__system_prompt(source_set, question_type, user)
         response = self.__ai_model.generate_response(
             system_prompt, self.__messages_for_model(message, history)
         )
@@ -100,6 +102,17 @@ class ReplyGenerator:
         if not content:
             raise AIModelError("The language model returned an empty response.")
         return content, cited_sources, place_names
+
+    def __system_prompt(self, source_set, question_type, user):
+        address, length = self.__prompt_lines(user)
+        return self.__prompt_builder.build(source_set, question_type, address, length)
+
+    @staticmethod
+    def __prompt_lines(user):
+        if not getattr(user, "is_authenticated", False):
+            return "", UserSettings.length_instruction_for(UserSettings.AVERAGE)
+        row = UserSettingsService().for_user(user)
+        return row.address_instruction(), row.length_instruction()
 
     @classmethod
     def __messages_for_model(cls, message, history):
