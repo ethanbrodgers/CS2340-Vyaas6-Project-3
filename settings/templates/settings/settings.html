@@ -10,6 +10,7 @@
     {% include "_messages.html" %}
     <form method="post" action="{% url 'settings:page' %}">
         {% csrf_token %}
+        <button type="submit" class="btn btn-primary">Save</button>
         {% for field in form %}
         <div class="form-group">
             <label for="{{ field.id_for_label }}">{{ field.label }}</label>
@@ -18,7 +19,6 @@
             {% include "_field_errors.html" with errors=field.errors %}
         </div>
         {% endfor %}
-        <button type="submit" class="btn btn-primary">Save</button>
     </form>
 </main>
 {% endblock %}
