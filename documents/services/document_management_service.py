@@ -72,10 +72,15 @@ class DocumentManagementService:
 
     @staticmethod
     def __annotated():
-        return Document.reference_documents().annotate(
-            passage_total=Count("fragments"),
-            pdf_filename=F("textdocument__pdfdocument__original_filename"),
-            web_url=F("textdocument__webdocument__source_url"),
+        # Deferring the large text column keeps it out of the GROUP BY, which is very slow otherwise.
+        return (
+            Document.reference_documents()
+            .defer("text")
+            .annotate(
+                passage_total=Count("fragments"),
+                pdf_filename=F("textdocument__pdfdocument__original_filename"),
+                web_url=F("textdocument__webdocument__source_url"),
+            )
         )
 
     def __to_row(self, document):
