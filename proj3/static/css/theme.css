@@ -319,3 +319,35 @@ a:hover {
 .list-group-item {
     border-color: var(--theme-border);
 }
+
+/* Settings page */
+.settings-page {
+    max-width: 640px;
+}
+
+.settings-field {
+    padding: 1rem 0;
+    border-bottom: 1px solid var(--theme-border);
+}
+
+.settings-field:first-child {
+    padding-top: 0;
+}
+
+.settings-field:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+}
+
+.settings-label {
+    margin-bottom: 0.25rem;
+    font-weight: 600;
+}
+
+.settings-footer {
+    display: flex;
+    justify-content: flex-end;
+    border-top-color: var(--theme-border);
+    background: var(--theme-surface);
+    border-radius: 0 0 var(--theme-radius) var(--theme-radius);
+}

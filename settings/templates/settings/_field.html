@@ -1,0 +1,14 @@
+<div class="settings-field">
+    {% if field.field.widget.input_type == "checkbox" %}
+    <div class="custom-control custom-switch">
+        <input type="checkbox" class="custom-control-input" id="{{ field.id_for_label }}"
+               name="{{ field.html_name }}"{% if field.value %} checked{% endif %}>
+        <label class="custom-control-label settings-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+    </div>
+    {% else %}
+    <label class="settings-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+    {{ field }}
+    {% endif %}
+    <p class="small text-muted mb-0 mt-1">{{ field.help_text }}</p>
+    {% include "_field_errors.html" with errors=field.errors %}
+</div>
