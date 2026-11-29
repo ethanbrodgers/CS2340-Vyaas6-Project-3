@@ -5,6 +5,7 @@ from chatbot.services.chat_prompt_builder import ChatPromptBuilder
 from chatbot.services.question_type import QuestionType
 from chatbot.services.source_set import SourceSet
 from chatbot.tests.support import stub_fragment as fragment
+from settings.models import UserSettings
 
 
 class ChatPromptBuilderTests(SimpleTestCase):
@@ -37,14 +38,12 @@ class ChatPromptBuilderTests(SimpleTestCase):
         self.assertIn("do not use Markdown", prompt)
         self.assertIn("Do not retract or second-guess an earlier answer", prompt)
 
-    def test_longer_answers_need_an_explicit_request(self):
+    def test_standing_instructions_leave_length_to_the_caller(self):
         prompt = self.__build(SourceSet([]))
 
-        self.assertIn(
-            "write more only when the user explicitly asks for more detail or asks "
-            "you to write something",
-            prompt,
-        )
+        self.assertNotIn("2-3 sentences", prompt)
+        self.assertNotIn("write more only when the user explicitly asks", prompt)
+        self.assertIn("within the length limit in these instructions", prompt)
         self.assertNotIn("genuinely needs it", prompt)
         self.assertNotIn("MAXIMUM", prompt)
 
@@ -53,7 +52,8 @@ class ChatPromptBuilderTests(SimpleTestCase):
 
         self.assertIn(
             "first say in one sentence that you are here to help with relocation "
-            "after natural disasters, then give a brief answer",
+            "after natural disasters, then answer within the length limit in these "
+            "instructions",
             prompt,
         )
 
@@ -90,6 +90,39 @@ class ChatPromptBuilderTests(SimpleTestCase):
                 self.assertIn("Write nothing after the tag", prompt)
                 self.assertGreater(prompt.index("<places>["), prompt.index(question_type.instructions))
 
+    def test_includes_the_display_name_when_one_is_given(self):
+        address = UserSettings(display_name="Ada").address_instruction()
+
+        prompt = self.__build(SourceSet([]), address=address)
+
+        self.assertIn('call them "Ada"', prompt)
+        self.assertIn("That name is only what to call them.", prompt)
+
+    def test_omits_the_name_line_when_there_is_no_account(self):
+        prompt = self.__build(SourceSet([]), address="")
+
+        self.assertNotIn("call them", prompt)
+        self.assertIn("Write at most 10 sentences", prompt)
+
+    def test_uses_each_response_length_cap(self):
+        caps = {
+            UserSettings.TO_THE_POINT: 6,
+            UserSettings.AVERAGE: 10,
+            UserSettings.DETAILED: 20,
+        }
+
+        for choice, cap in caps.items():
+            prompt = self.__build(
+                SourceSet([]),
+                length=UserSettings.length_instruction_for(choice),
+            )
+
+            self.assertIn(f"Write at most {cap} sentences", prompt)
+            self.assertIn("does not count toward that limit", prompt)
+            for other in caps.values():
+                if other != cap:
+                    self.assertNotIn(f"Write at most {other} sentences", prompt)
+
     def test_place_list_rules_exclude_broad_places_and_user_addresses(self):
         prompt = self.__build(SourceSet([]))
 
@@ -99,5 +132,7 @@ class ChatPromptBuilderTests(SimpleTestCase):
         self.assertIn("never mention the tag, the list, or the map", prompt)
 
     @staticmethod
-    def __build(source_set, question_type=QuestionType.GENERAL):
-        return ChatPromptBuilder().build(source_set, question_type)
+    def __build(source_set, question_type=QuestionType.GENERAL, address="", length=""):
+        if not length:
+            length = UserSettings.length_instruction_for(UserSettings.AVERAGE)
+        return ChatPromptBuilder().build(source_set, question_type, address, length)

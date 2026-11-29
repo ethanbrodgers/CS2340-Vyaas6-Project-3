@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="{% block html_class %}{% endblock %}">
 <head>
     {% load static %}
     <meta charset="UTF-8">
@@ -7,8 +7,8 @@
     <title>{% block title %}Project 3{% endblock %}</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.3.1/dist/css/bootstrap.min.css" integrity="sha384-ggOyR0iXCbMQv3Xipma34MD+dH/1fQ784/j6cY/iJTQUOhcWr7x9JvoRxT2MZw1T" crossorigin="anonymous">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/font/bootstrap-icons.min.css" crossorigin="anonymous">
-    <link rel="stylesheet" href="{% static 'css/style.css' %}?v=20261125">
-    <link rel="stylesheet" href="{% static 'css/theme.css' %}?v=20261128c">
+    <link rel="stylesheet" href="{% static 'css/style.css' %}?v=20261127">
+    <link rel="stylesheet" href="{% static 'css/theme.css' %}?v=20261129">
     {% block extra_head %}{% endblock extra_head %}
 </head>
 <body>
@@ -37,6 +37,9 @@
                             <a class="nav-link" href="{% url tab.url_name %}">{{ tab.name }}</a>
                         </li>
                         {% endfor %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'settings:page' %}">Settings</a>
+                        </li>
                         <li class="nav-item app-logout-item ml-auto">
                             <form method="post" action="{% url 'logout' %}">
                                 {% csrf_token %}

@@ -1,6 +1,7 @@
 # Extracts durable user facts from one chat turn and stores them for retrieval.
 from chatbot.errors import ChatMemoryError
 from documents.models import MemoryDocument
+from settings.models import UserSettings
 from documents.services.vector_db import VectorDB
 from proj3.services.claude_ai_model import ClaudeAIModel
 from proj3.services.json_response_parser import JsonResponseParser
@@ -14,6 +15,8 @@ class ChatMemory:
         cls, user, user_message, assistant_message, ai_model=None, embedder=None
     ):
         """Save new disaster and relocation facts from one chat turn."""
+        if not UserSettings.memory_enabled_for(user):
+            return
         current = cls.__current_documents(user)
         response = cls.__request_memory(
             current, user_message, assistant_message, ai_model

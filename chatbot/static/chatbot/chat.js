@@ -46,7 +46,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const mapPanel = document.getElementById("chat-map-panel");
     const todoToggle = document.getElementById("chat-todo-toggle");
     const todoPanel = document.getElementById("chat-todo-panel");
-    const chatPage = document.querySelector(".chat-page");
     const chatSidebar = document.getElementById("chat-sidebar");
     const chatListToggle = document.getElementById("chat-list-toggle");
     const mapElements = {
@@ -68,7 +67,6 @@ document.addEventListener("DOMContentLoaded", () => {
         || !(newChat instanceof HTMLButtonElement)
         || !(mapToggle instanceof HTMLButtonElement)
         || !(mapPanel instanceof HTMLElement)
-        || !(chatPage instanceof HTMLElement)
         || !(chatSidebar instanceof HTMLElement)
         || !(chatListToggle instanceof HTMLButtonElement)
         || !(submit instanceof HTMLButtonElement)
@@ -94,9 +92,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
     chatListToggle.addEventListener("click", () => {
         const isExpanded = chatListToggle.getAttribute("aria-expanded") !== "true";
-        chatListToggle.setAttribute("aria-expanded", String(isExpanded));
-        chatSidebar.classList.toggle("is-collapsed", !isExpanded);
-        chatSidebar.inert = !isExpanded;
+        setChatListExpanded(isExpanded);
+        if (isExpanded && isNarrowChatLayout()) {
+            closeOpenSidePanels();
+        }
     });
 
     // Absent for accounts that do not keep todo lists.
@@ -124,6 +123,10 @@ document.addEventListener("DOMContentLoaded", () => {
     for (const entry of sidePanels) {
         entry.toggle.addEventListener("click", () => toggleSidePanel(entry));
     }
+    if (document.documentElement.classList.contains("chat-narrow")) {
+        setChatListExpanded(false);
+        document.documentElement.classList.add("chat-list-synced");
+    }
 
     // Only one side panel is open at a time, so the conversation keeps enough room.
     function toggleSidePanel(entry) {
@@ -133,12 +136,29 @@ document.addEventListener("DOMContentLoaded", () => {
                 setSidePanel(other, false);
             }
         }
+        if (isOpening && isNarrowChatLayout()) {
+            setChatListExpanded(false);
+        }
         setSidePanel(entry, isOpening);
+    }
+
+    function setChatListExpanded(isExpanded) {
+        chatListToggle.setAttribute("aria-expanded", String(isExpanded));
+        chatSidebar.classList.toggle("is-collapsed", !isExpanded);
+        chatSidebar.inert = !isExpanded;
+    }
+
+    function closeOpenSidePanels() {
+        for (const entry of sidePanels) {
+            if (isSidePanelOpen(entry.panel)) {
+                setSidePanel(entry, false);
+            }
+        }
     }
 
     function setSidePanel(entry, isOpen) {
         entry.toggle.setAttribute("aria-pressed", String(isOpen));
-        setSidePanelOpen(entry.panel, chatPage, isOpen);
+        setSidePanelOpen(entry.panel, isOpen);
         (isOpen ? entry.onOpen : entry.onClose)();
     }
 
@@ -417,11 +437,14 @@ async function loadConversations(form, list, status, activeConversationId) {
     }
 }
 
-// The panel stays in the layout while closed so its width can animate; inert keeps it out of tab order.
-function setSidePanelOpen(panel, page, isOpen) {
+// The panel stays in the layout while closed so it can slide open; inert keeps it out of tab order.
+function setSidePanelOpen(panel, isOpen) {
     panel.classList.toggle("is-open", isOpen);
     panel.inert = !isOpen;
-    page.classList.toggle("side-panel-open", isOpen);
+}
+
+function isNarrowChatLayout() {
+    return window.matchMedia("(max-width: 700px)").matches;
 }
 
 function isSidePanelOpen(panel) {
