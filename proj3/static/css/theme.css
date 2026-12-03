@@ -1,0 +1,353 @@
+/* Visual theme: soft blue palette, rounded white cards, light shadows.
+   Loaded after Bootstrap and style.css so it overrides their defaults. */
+
+:root {
+    --theme-bg: #eaf6ff;
+    --theme-surface: #ffffff;
+    --theme-surface-tint: #f3f9ff;
+    --theme-border: #dcebf7;
+    --theme-text: #0f3a5f;
+    --theme-muted: #6f86a0;
+    --theme-primary: #1a8cff;
+    --theme-primary-dark: #0b5fc0;
+    --theme-accent: #5ecbff;
+    --theme-accent-soft: #dff1ff;
+    --theme-radius: 1rem;
+    --theme-radius-sm: 0.625rem;
+    --theme-shadow: 0 0 0 1px rgba(26, 140, 255, 0.08), 0 4px 20px rgba(26, 140, 255, 0.22);
+    --theme-shadow-hover: 0 0 0 1px rgba(26, 140, 255, 0.2), 0 6px 28px rgba(26, 140, 255, 0.36);
+    --theme-container-padding: 1.25rem;
+}
+
+body {
+    background: var(--theme-bg);
+    color: var(--theme-text);
+}
+
+h1, h2, h3, h4, h5, h6 {
+    color: var(--theme-text);
+    font-weight: 600;
+}
+
+a {
+    color: var(--theme-primary);
+}
+
+a:hover {
+    color: var(--theme-primary-dark);
+}
+
+.text-muted {
+    color: var(--theme-muted) !important;
+}
+
+/* Header and navigation */
+.app-header {
+    border-bottom: 0;
+    background: var(--theme-surface);
+    box-shadow: var(--theme-shadow);
+}
+
+.app-main-nav .nav-tabs .nav-link {
+    border: 0;
+    border-radius: var(--theme-radius-sm);
+    color: var(--theme-muted);
+    font-weight: 500;
+}
+
+.app-main-nav .nav-tabs .nav-link:hover,
+.app-main-nav .nav-tabs .nav-link:focus {
+    background: var(--theme-accent-soft);
+    color: var(--theme-primary);
+}
+
+/* Cards and panels */
+.card,
+.auth-panel,
+.usage-stat,
+.requirement-check,
+.chart-card,
+.dev-empty-state,
+.dashboard-tab-card,
+.dev-section,
+.dev-page-header,
+.todo-page-header,
+.page-toolbar,
+.usage-log-toolbar {
+    border: 1px solid var(--theme-border);
+    border-radius: var(--theme-radius);
+    background: var(--theme-surface);
+    box-shadow: var(--theme-shadow);
+}
+
+.dev-section,
+.dev-page-header,
+.todo-page-header,
+.page-toolbar,
+.usage-log-toolbar {
+    padding: var(--theme-container-padding);
+}
+
+.card:hover,
+.dev-section:hover,
+.dashboard-tab-card:hover {
+    box-shadow: var(--theme-shadow-hover);
+}
+
+.dev-section .table-responsive {
+    border-radius: var(--theme-radius-sm);
+}
+
+.card-header {
+    border-bottom-color: var(--theme-border);
+    background: var(--theme-surface);
+}
+
+.dashboard-tab-card:hover,
+.dashboard-tab-card:focus {
+    border-color: var(--theme-accent);
+}
+
+.dashboard-tab-icon,
+.todo-empty-icon {
+    color: var(--theme-primary);
+}
+
+.auth-page {
+    background: var(--theme-bg);
+}
+
+.role-card {
+    border-radius: var(--theme-radius);
+}
+
+.dashboard-summary,
+.document-text {
+    border-top-color: var(--theme-border);
+}
+
+/* Buttons */
+.btn {
+    border-radius: 999px;
+    font-weight: 500;
+}
+
+.btn-primary {
+    border-color: var(--theme-primary);
+    background: var(--theme-primary);
+}
+
+.btn-primary:hover,
+.btn-primary:focus,
+.btn-primary:not(:disabled):not(.disabled):active {
+    border-color: var(--theme-primary-dark);
+    background: var(--theme-primary-dark);
+}
+
+.btn-outline-primary,
+.btn-link {
+    border-color: var(--theme-primary);
+    color: var(--theme-primary);
+}
+
+.btn-outline-primary:hover,
+.btn-outline-primary:focus {
+    border-color: var(--theme-primary);
+    background: var(--theme-primary);
+    color: #fff;
+}
+
+.btn-outline-secondary {
+    border-color: var(--theme-border);
+    color: var(--theme-muted);
+}
+
+.btn-outline-secondary:hover,
+.btn-outline-secondary:focus {
+    border-color: var(--theme-border);
+    background: var(--theme-accent-soft);
+    color: var(--theme-primary);
+}
+
+.btn-secondary {
+    border-color: var(--theme-accent-soft);
+    background: var(--theme-accent-soft);
+    color: var(--theme-primary);
+}
+
+.btn-secondary:hover,
+.btn-secondary:focus {
+    border-color: var(--theme-accent);
+    background: var(--theme-accent);
+    color: #fff;
+}
+
+.btn:focus,
+.form-control:focus,
+.custom-select:focus {
+    border-color: var(--theme-accent);
+    box-shadow: 0 0 0 0.2rem rgba(94, 203, 255, 0.35);
+}
+
+/* Form controls */
+.form-control,
+.custom-select,
+.chat-form textarea,
+.auth-form input:not(.role-radio) {
+    border-color: var(--theme-border);
+    border-radius: var(--theme-radius-sm);
+    color: var(--theme-text);
+}
+
+.chat-form button,
+.panel-toggle-button,
+.chat-new-button {
+    border-radius: 999px;
+}
+
+/* Tables */
+.table {
+    color: var(--theme-text);
+}
+
+.table th,
+.table td {
+    border-color: var(--theme-border);
+}
+
+.table thead th {
+    border-bottom-color: var(--theme-border);
+    color: var(--theme-muted);
+    font-weight: 500;
+}
+
+.table-hover tbody tr:hover,
+.todo-item:hover {
+    background: var(--theme-surface-tint);
+}
+
+/* Chat: panels are separate rounded cards on the page background */
+.chat-page {
+    padding: var(--theme-container-padding);
+    background: var(--theme-bg);
+}
+
+.chat-conversation,
+.chat-sidebar:not(.is-collapsed),
+.chat-side-panel.is-open {
+    border: 1px solid var(--theme-border);
+    border-radius: var(--theme-radius);
+    box-shadow: var(--theme-shadow);
+}
+
+.chat-conversation {
+    overflow: hidden;
+    background: var(--theme-surface);
+}
+
+.chat-sidebar:not(.is-collapsed) {
+    margin-right: var(--theme-container-padding);
+}
+
+.chat-side-panel.is-open {
+    margin-left: var(--theme-container-padding);
+}
+
+.chat-header,
+.chat-form {
+    border-color: var(--theme-border);
+}
+
+@media (max-width: 700px) {
+    .chat-page {
+        padding: 0.75rem;
+    }
+
+    .chat-sidebar:not(.is-collapsed),
+    .chat-side-panel.is-open {
+        margin: 0;
+    }
+}
+
+.chat-message {
+    border-radius: var(--theme-radius);
+    background: var(--theme-surface-tint);
+}
+
+.chat-message-user {
+    background: var(--theme-primary);
+    color: #fff;
+}
+
+.chat-message-user .chat-message-label,
+.chat-message-user .chat-message-content {
+    color: #fff;
+}
+
+.chat-map {
+    border-radius: var(--theme-radius-sm);
+}
+
+/* Dialogs */
+.form-dialog,
+.confirm-dialog {
+    border: 0;
+    border-radius: var(--theme-radius);
+    box-shadow: 0 8px 32px rgba(15, 58, 95, 0.2);
+}
+
+.form-dialog::backdrop,
+.confirm-dialog::backdrop {
+    background: rgba(15, 58, 95, 0.35);
+}
+
+/* Alerts, progress, badges */
+.alert {
+    border: 0;
+    border-radius: var(--theme-radius-sm);
+}
+
+.progress {
+    border-radius: 999px;
+    background: var(--theme-accent-soft);
+}
+
+.progress-bar {
+    background-color: var(--theme-primary);
+}
+
+.list-group-item {
+    border-color: var(--theme-border);
+}
+
+/* Settings page */
+.settings-page {
+    max-width: 640px;
+}
+
+.settings-field {
+    padding: 1rem 0;
+    border-bottom: 1px solid var(--theme-border);
+}
+
+.settings-field:first-child {
+    padding-top: 0;
+}
+
+.settings-field:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+}
+
+.settings-label {
+    margin-bottom: 0.25rem;
+    font-weight: 600;
+}
+
+.settings-footer {
+    display: flex;
+    justify-content: flex-end;
+    border-top-color: var(--theme-border);
+    background: var(--theme-surface);
+    border-radius: 0 0 var(--theme-radius) var(--theme-radius);
+}
